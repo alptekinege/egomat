@@ -1129,6 +1129,29 @@ check "bash completion completes preset names" bash -c "
   _egomat_complete
   [[ \" \${COMPREPLY[*]} \" == *alt* ]]"
 
+# --- shipped example presets -------------------------------------------------
+# Example presets ship under share/presets/ and are found by name when the
+# user's presets directory has no file of that name. Nothing applies without
+# --preset, so installing them changes no default, and a user file of the
+# same name wins over the shipped example.
+check "the shipped web preset converts to webp at quality 80" bash -c \
+  "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --dry-run --preset web '$cfgd/c.png' 2>&1 | grep -q 'format webp, quality 80'"
+check "the shipped sharing preset converts to jpg at quality 75" bash -c \
+  "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --dry-run --preset sharing '$cfgd/c.png' 2>&1 | grep -q 'format jpg, quality 75'"
+check "the shipped archive preset converts to png" bash -c \
+  "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --dry-run --preset archive '$cfgd/c.png' 2>&1 | grep -q 'format png'"
+check "the shipped lossless preset optimizes with the light level" bash -c \
+  "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' optimize --dry-run --preset lossless '$cfgd/c.png' 2>&1 | grep -q 'level light'"
+check "a user preset of the same name wins over the shipped example" bash -c "
+  printf 'format = png\\n' >'$pdir/web'
+  plan=\$(env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --dry-run --preset web '$cfgd/c.png' 2>&1)
+  rm -- '$pdir/web'
+  [[ \$plan == *'format png'* ]]"
+check "a shipped preset drives a real conversion" bash -c \
+  "cp '$TMP/photo.png' '$cfgd/e.png' && env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --preset web '$cfgd/e.png' >/dev/null 2>&1 && test -s '$cfgd/e.webp'"
+check "a missing preset still exits 2 with the shipped examples present" bash -c \
+  "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --preset nosuch '$cfgd/c.png' >/dev/null 2>'$cfgd/p5.txt'; [ \$? -eq 2 ] && grep -q 'preset not found: nosuch' '$cfgd/p5.txt'"
+
 # --- final batch summary -----------------------------------------------------
 # The closing summary lists every written output path and the
 # converted/optimized/already optimal/not smaller/skipped/failed counts

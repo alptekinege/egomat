@@ -55,6 +55,8 @@ adds a small window and system-tray app on top of the same commands.
   `~/.config/egomat/presets/` and apply one with `--preset NAME`; the
   precedence is fixed — command-line flags override the preset, which
   overrides the configuration file, which overrides the built-in defaults.
+  Example presets (`web`, `sharing`, `archive`, `lossless`) ship with egomat
+  and are never applied without `--preset`.
 - **Right-click actions** for Dolphin, Nautilus, Nemo, Thunar, and Caja.
 
 ## Quick start

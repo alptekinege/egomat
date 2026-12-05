@@ -182,6 +182,15 @@ check "preset-driven output is a real PNG" \
 check "an explicit flag beats the preset value" bash -c \
   "env XDG_CONFIG_HOME='$TMP/config/xdg' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' convert --dry-run --preset plain -q 70 -- '${work_images[0]}' 2>&1 | grep -q 'quality 70'"
 
+# The example presets shipped in share/presets/ resolve without any user
+# preset file, and a real conversion driven by one stays readable. The
+# output goes to its own directory so it never becomes another input.
+mkdir -p -- "$TMP/converted/shipped"
+check "the shipped web preset drives a real conversion" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' convert --preset web -o '$TMP/converted/shipped' -- '${work_images[0]}'"
+check "shipped-preset output is a readable WebP" \
+  image_info "$(output_for "${work_images[0]}" "$TMP/converted/shipped" webp)"
+
 # --verbose names the backend that handled a real conversion.
 mkdir -p -- "$TMP/converted/verbose"
 check "verbose conversion names the backend for a real photo" bash -c \

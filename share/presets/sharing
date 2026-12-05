@@ -1,0 +1,14 @@
+# egomat example preset "sharing" — small files that open anywhere.
+#
+#   egomat convert --preset sharing FILE...
+#
+# A preset only takes effect when a command names it with --preset;
+# until then no default changes. A file of the same name in
+# ~/.config/egomat/presets/ wins over this shipped example, and any
+# explicit flag wins over the preset.
+#
+# JPEG at quality 75 stays small enough to email or chat and opens on
+# every device. The keys apply to convert (and to resize when it
+# re-encodes a lossy output); they set nothing for optimize.
+format = jpg
+quality = 75

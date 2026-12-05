@@ -132,6 +132,18 @@ Configuration:
   defaults. The EGOMAT_PROGRESS environment variable overrides the
   progress setting of either file.
 
+  Example presets ship with egomat and are found by name even when no
+  user file exists:
+
+    web       convert to WebP at quality 80
+    sharing   convert to JPEG at quality 75
+    archive   convert to lossless PNG, keeping EXIF and ICC
+    lossless  optimize with lossless passes only, keeping a backup
+
+  Nothing applies without --preset, so installing them changes no
+  default. A preset file of the same name in the user's presets
+  directory wins, so an example can be copied there and edited.
+
 Batches of more than one file prefix each per-file message with its
 position, "[3/12]", and draw a one-line progress display with the file
 being worked on while the batch runs on a terminal. The progress line
@@ -181,8 +193,9 @@ Usage:
 
 Options:
       --preset NAME    apply the named preset's defaults
-                       (~/.config/egomat/presets/NAME); an explicit
-                       flag always wins over the preset
+                       (~/.config/egomat/presets/NAME, or a shipped
+                       example: web, sharing, archive, lossless); an
+                       explicit flag always wins over the preset
   -f, --format FMT     target format, required: $EGOMAT_TARGETS
                        ("jpeg", "jpe", and "jfif" mean jpg,
                        "tif" means tiff; a leading dot
@@ -310,8 +323,9 @@ Usage:
 
 Options:
       --preset NAME    apply the named preset's defaults
-                       (~/.config/egomat/presets/NAME); an explicit
-                       flag always wins over the preset
+                       (~/.config/egomat/presets/NAME, or a shipped
+                       example: web, sharing, archive, lossless); an
+                       explicit flag always wins over the preset
   -l, --level LEVEL    light | balanced | aggressive (default: balanced)
                        (aliases: lossless/fast, normal/mid,
                        max/heavy; light is lossless, balanced makes a
@@ -414,8 +428,9 @@ GEOMETRY is ImageMagick size syntax, for example:
 
 Options:
       --preset NAME    apply the named preset's defaults
-                       (~/.config/egomat/presets/NAME); an explicit
-                       flag always wins over the preset
+                       (~/.config/egomat/presets/NAME, or a shipped
+                       example: web, sharing, archive, lossless); an
+                       explicit flag always wins over the preset
   -q, --quality N      quality 1-100 when the copy is re-encoded with a
                        lossy codec (jpg, webp, avif); default: the
                        backend's own (jpg 88, webp 82, avif 60). A

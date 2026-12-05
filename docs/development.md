@@ -26,6 +26,8 @@ lib/egomat-convert.sh   conversion and resize engine
 lib/egomat-optimize.sh  optimization engine
 lib/egomat-menu.sh      assistant, usage, and the formats report
 share/                  desktop, file-manager, and shell-completion templates
+share/presets/          example presets read by --preset (web, sharing,
+                        archive, lossless)
 docs/                   user guides (this folder)
 install.sh              installer
 update.sh               checkout updater and installer

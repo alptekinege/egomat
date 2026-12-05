@@ -1,0 +1,14 @@
+# egomat example preset "web" — photographs for publishing on the web.
+#
+#   egomat convert --preset web FILE...
+#
+# A preset only takes effect when a command names it with --preset;
+# until then no default changes. A file of the same name in
+# ~/.config/egomat/presets/ wins over this shipped example, and any
+# explicit flag wins over the preset.
+#
+# WebP at quality 80 keeps photographs crisp at a fraction of the JPEG
+# size. The keys apply to convert (and to resize when it re-encodes a
+# lossy output); they set nothing for optimize.
+format = webp
+quality = 80

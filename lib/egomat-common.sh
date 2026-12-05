@@ -838,6 +838,12 @@ egomat_config_path() {
 # file, in ${XDG_CONFIG_HOME:-~/.config}/egomat/presets/NAME, taking the
 # same settings the configuration file takes. --preset NAME reads it on
 # top of the configuration file and below the command-line flags.
+#
+# Example presets (web, sharing, archive, lossless) ship in the
+# installation under share/presets/ and are found by name when the user
+# has no preset file of that name. They are only ever read when --preset
+# names one, so installing them changes no default, and a user file of
+# the same name always wins.
 # ---------------------------------------------------------------------------
 EGOMAT_PRESET=""
 
@@ -1059,7 +1065,21 @@ egomat_load_config() {
   if [ -n "${EGOMAT_PRESET:-}" ]; then
     egomat_preset_file_to pfile "$EGOMAT_PRESET"
     if [ ! -f "$pfile" ]; then
-      die_usage "preset not found: $EGOMAT_PRESET (expected a file at $pfile)"
+      # Not in the user's presets directory: fall back to the example
+      # presets shipped in the installation. The name is validated to a
+      # plain file name, so it can never reach outside either directory.
+      efile=""
+      if [ -n "${EGOMAT_ROOT:-}" ]; then
+        efile=$EGOMAT_ROOT/share/presets/$EGOMAT_PRESET
+      fi
+      if [ -n "$efile" ] && [ -f "$efile" ]; then
+        pfile=$efile
+      else
+        if [ -n "${EGOMAT_ROOT:-}" ] && [ -d "$EGOMAT_ROOT/share/presets" ]; then
+          die_usage "preset not found: $EGOMAT_PRESET (expected a file at $pfile; the shipped example presets live in $EGOMAT_ROOT/share/presets)"
+        fi
+        die_usage "preset not found: $EGOMAT_PRESET (expected a file at $pfile)"
+      fi
     fi
     [ -r "$pfile" ] || die_usage "cannot read preset: $pfile"
     egomat_read_settings_file "$pfile" "preset file"

@@ -296,6 +296,30 @@ like the configuration file: nothing in them is evaluated, so a value
 cannot execute anything. `--dry-run` shows what a preset does without
 writing anything.
 
+### Shipped example presets
+
+Four example presets come with egomat and are found by name even when the
+presets directory has no file of that name:
+
+| Preset | Sets | Good for |
+| ------ | ---- | -------- |
+| `web` | `format = webp`, `quality = 80` | converting photos for web pages |
+| `sharing` | `format = jpg`, `quality = 75` | small JPEGs that open everywhere |
+| `archive` | `format = png`, `keep-metadata = yes` | a lossless copy that keeps EXIF and ICC |
+| `lossless` | `level = light`, `backup = yes` | optimizing without touching pixels, keeping a backup |
+
+```console
+$ egomat convert --preset web --dry-run -- photo.jpg
+would convert: photo.jpg -> photo.webp (format webp, quality 80; ...)
+```
+
+The examples live in the installation's `share/presets/` directory and are
+only ever read when a command names one with `--preset`, so installing them
+changes no default. A preset file of the same name in your own presets
+directory wins: copy an example there (`cp ~/.local/lib/egomat/share/presets/web
+~/.config/egomat/presets/web`) and edit it freely — an egomat update never
+overwrites your copy.
+
 ## Exit codes
 
 Egomat's exit codes are stable; scripts may rely on them. The same list is

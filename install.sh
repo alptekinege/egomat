@@ -563,7 +563,8 @@ preflight() {
     lib/egomat-ui.sh \
     lib/egomat-convert.sh \
     lib/egomat-optimize.sh \
-    lib/egomat-menu.sh; do
+    lib/egomat-menu.sh \
+    lib/egomat-deps.sh; do
     require_file "$SRC/$f" || return 1
   done
   if [ "$DO_KDE" -eq 1 ]; then

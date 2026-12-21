@@ -18,7 +18,7 @@ function __egomat_positionals
         end
         if test $seen -eq 0
             switch $t
-                case convert optimize resize info formats doctor assistant gui menu install uninstall version help completion
+                case convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion
                     set seen 1
             end
             continue
@@ -28,7 +28,7 @@ function __egomat_positionals
                 break
             case '--*'
                 continue
-            case '-f' '--format' '-q' '--quality' '-r' '--resize' '--size' '-o' '--outdir' '--output-dir' '-s' '--suffix' '-l' '--level' '--on-conflict' '--prefix' '--preset' '--files-from' '--files-from0' '--from' '--to'
+            case '-f' '--format' '-q' '--quality' '-r' '--resize' '--size' '-o' '--outdir' '--output-dir' '-s' '--suffix' '-l' '--level' '--on-conflict' '--prefix' '--preset' '--files-from' '--files-from0' '--from' '--to' '--manager'
                 set skip 1
             case '-*'
                 continue
@@ -71,6 +71,7 @@ complete -c egomat -n __fish_use_subcommand -a resize -d 'resize images into new
 complete -c egomat -n __fish_use_subcommand -a info -d 'show image properties'
 complete -c egomat -n __fish_use_subcommand -a formats -d 'list installed image tools and target formats'
 complete -c egomat -n __fish_use_subcommand -a doctor -d 'check this machine and suggest fixes'
+complete -c egomat -n __fish_use_subcommand -a deps -d 'check, install, or download image dependencies'
 complete -c egomat -n __fish_use_subcommand -a assistant -d 'interactive wizard for file-manager use'
 complete -c egomat -n __fish_use_subcommand -a menu -d 'entry point used by the desktop actions'
 complete -c egomat -n __fish_use_subcommand -a install -d 'install the command and desktop actions'
@@ -116,10 +117,19 @@ complete -c egomat -n '__fish_seen_subcommand_from install' -l no-completions -d
 complete -c egomat -n '__fish_seen_subcommand_from install' -l gui -d 'also build egomat-gui from a sibling checkout (needs Go)'
 complete -c egomat -n '__fish_seen_subcommand_from install' -l no-gui -d 'do not build egomat-gui (default)'
 complete -c egomat -n '__fish_seen_subcommand_from install uninstall' -s n -l dry-run -d 'print what would be done, change nothing'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -l json -d 'print the check report as JSON'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -l missing -d 'check: list only missing dependencies'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -l all -d 'select every dependency'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -s n -l dry-run -d 'print the plan and command, run nothing'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -s y -l yes -d 'run without asking for confirmation'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -l to -r -f -a '(__fish_complete_directories)' -d 'download: write package files into DIR'
+complete -c egomat -n '__fish_seen_subcommand_from deps' -l manager -x -a 'pacman apt-get dnf zypper apk' -d 'package manager to use'
 
 # Positional words.
-complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor assistant menu install uninstall version help completion' -d 'command'
+complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor deps assistant menu install uninstall version help completion' -d 'command'
 complete -c egomat -n '__fish_seen_subcommand_from completion; and test (__egomat_positionals | count) -eq 0' -a 'bash zsh fish' -d 'shell'
+complete -c egomat -n '__fish_seen_subcommand_from deps; and test (__egomat_positionals | count) -eq 0' -a 'check install setup download' -d 'subcommand'
+complete -c egomat -n '__fish_seen_subcommand_from deps; and __egomat_positionals | string match -qr "^(install|setup|add|download|fetch|get)\$"' -a 'reader webp avif pdf svg optimize dialog notify imagemagick ffmpeg cwebp dwebp webpmux avifenc img2pdf rsvg-convert inkscape resvg oxipng optipng zopflipng pngquant jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send' -d 'dependency'
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info' -d 'action'
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 1; and __egomat_positionals | string match -q convert' -a 'png jpg jpeg webp avif gif bmp tiff tif ico pdf custom'
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 1; and __egomat_positionals | string match -q optimize' -a 'light lossless fast balanced normal default mid aggressive max maximum strong heavy ask'

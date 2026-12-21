@@ -2047,6 +2047,218 @@ check "doctor names the missing reader" bash -c \
 check "doctor suggests a next action for problems" bash -c \
   "PATH='$DEPSBIN' '$EGOMAT' doctor | grep -q 'next:'"
 
+# --- deps ------------------------------------------------------------------
+check "help deps" "$EGOMAT" help deps
+check "deps --help" "$EGOMAT" deps --help
+check "deps check --help" "$EGOMAT" deps check --help
+check "help deps documents install and download" bash -c \
+  "'$EGOMAT' help deps | grep -q 'deps install' && '$EGOMAT' help deps | grep -q 'deps download'"
+check "main help mentions deps" bash -c \
+  "'$EGOMAT' help | grep -q 'deps'"
+check "deps check runs" "$EGOMAT" deps check
+check "deps check reports readers and optional tools" bash -c \
+  "'$EGOMAT' deps check | grep -q 'Image readers' && '$EGOMAT' deps check | grep -q 'Optional tools'"
+check "deps check is the default subcommand" bash -c \
+  "[ \"\$('$EGOMAT' deps check | head -n 1)\" = \"\$('$EGOMAT' deps | head -n 1)\" ]"
+check "deps check reports the detected package manager" bash -c \
+  "'$EGOMAT' deps check --manager pacman | grep -q 'package manager: pacman (arch)'"
+check "deps check maps packages per family" bash -c \
+  "'$EGOMAT' deps check --manager apt-get | grep -q 'librsvg2-bin' && \
+   '$EGOMAT' deps check --manager dnf | grep -q 'librsvg2-tools' && \
+   '$EGOMAT' deps check --manager apk | grep -q 'libavif-apps'"
+check "deps check --missing hides present entries" bash -c \
+  "! '$EGOMAT' deps check --missing | grep -q '^  ok '"
+check "deps check rejects --json combined with --missing" bash -c \
+  "'$EGOMAT' deps check --json --missing >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps check exits 4 when no image reader is installed" bash -c \
+  "PATH='$DEPSBIN' '$EGOMAT' deps check >/dev/null 2>&1; [ \$? -eq 4 ]"
+check "deps check names the missing reader" bash -c \
+  "PATH='$DEPSBIN' '$EGOMAT' deps check | grep -q 'No image reader is installed'"
+check "deps check shows no manager when none is available" bash -c \
+  "PATH='$DEPSBIN' '$EGOMAT' deps check | grep -q 'no package manager detected'"
+check "deps check --json reports a missing reader as required_ok false" bash -c \
+  "out=\$(PATH='$DEPSBIN' '$EGOMAT' deps check --json 2>/dev/null); rc=\$?; \
+   [ \$rc -eq 4 ] && printf '%s' \"\$out\" | grep -q '\"required_ok\": false' && \
+   printf '%s' \"\$out\" | grep -q '\"package\": null'"
+check "deps check rejects unknown options" bash -c \
+  "'$EGOMAT' deps check --bogus >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps check rejects unexpected arguments" bash -c \
+  "'$EGOMAT' deps check extra >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps rejects an unknown subcommand" bash -c \
+  "'$EGOMAT' deps nonsense >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps rejects an unknown --manager" bash -c \
+  "'$EGOMAT' deps check --manager yum >/dev/null 2>&1; [ \$? -eq 2 ]"
+if command -v python3 >/dev/null 2>&1; then
+  cat >"$TMP/depsjson.py" <<'EOF'
+import json, sys
+doc = json.load(open(sys.argv[1]))
+assert doc["schema"] == "egomat.deps/1"
+assert doc["required_ok"] is True
+assert len(doc["dependencies"]) == 21
+keys = {"id", "commands", "group", "description", "required",
+        "present", "found", "path", "package"}
+for dep in doc["dependencies"]:
+    assert set(dep) == keys, dep
+    assert isinstance(dep["present"], bool)
+    assert isinstance(dep["required"], bool)
+by_id = {d["id"]: d for d in doc["dependencies"]}
+assert by_id["imagemagick"]["required"] is True
+assert by_id["imagemagick"]["present"] is True
+assert by_id["oxipng"]["group"] == "optimize"
+EOF
+  check "deps check --json is a valid document with the documented keys" bash -c \
+    '"$1" deps check --json >"$2" 2>/dev/null && python3 "$3" "$2"' \
+    _ "$EGOMAT" "$TMP/deps.json" "$TMP/depsjson.py"
+else
+  echo " skip deps JSON parse check (python3 not installed)"
+fi
+check "deps install with no target does nothing when a reader exists" bash -c \
+  "'$EGOMAT' deps install | grep -q 'Nothing to install'"
+check "deps install --dry-run prints the package command for a missing reader" bash -c \
+  "out=\$(PATH='$DEPSBIN' '$EGOMAT' deps install --dry-run --manager pacman imagemagick 2>&1); \
+   printf '%s' \"\$out\" | grep -q 'pacman -S --needed --noconfirm imagemagick'"
+check "deps install --dry-run --all lists each package once" bash -c \
+  "cmd=\$(PATH='$DEPSBIN' '$EGOMAT' deps install --dry-run --all --manager pacman | grep '^  pacman -S'); \
+   printf '%s' \"\$cmd\" | grep -q 'libwebp-utils' && \
+   printf '%s' \"\$cmd\" | grep -q 'libavif' && \
+   [ \"\$(printf '%s' \"\$cmd\" | grep -o 'libwebp-utils' | wc -l)\" -eq 1 ]"
+check "deps install accepts a group name" bash -c \
+  "'$EGOMAT' deps install --dry-run --manager pacman optimize | grep -q 'oxipng'"
+check "deps install rejects an unknown target" bash -c \
+  "'$EGOMAT' deps install nonsense >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps install rejects --all with targets" bash -c \
+  "'$EGOMAT' deps install --all oxipng >/dev/null 2>&1; [ \$? -eq 2 ]"
+check "deps install without a manager exits 4" bash -c \
+  "out=\$(PATH='$DEPSBIN' '$EGOMAT' deps install --dry-run --all 2>&1); rc=\$?; \
+   [ \$rc -eq 4 ] && printf '%s' \"\$out\" | grep -q 'No supported package manager found'"
+check "deps download --dry-run prints the pacman command and creates nothing" bash -c \
+  "out=\$(PATH='$DEPSBIN' '$EGOMAT' deps download --dry-run --manager pacman --to '$TMP/depsdl' oxipng 2>&1); \
+   printf '%s' \"\$out\" | grep -q 'pacman -Sw --noconfirm --cachedir $TMP/depsdl oxipng' && \
+   [ ! -e '$TMP/depsdl' ]"
+check "deps download maps apt-get to a subshell command" bash -c \
+  "'$EGOMAT' deps download --dry-run --manager apt-get --to '$TMP/aptdl' oxipng | grep -q 'apt-get download oxipng'"
+check "deps download refuses a --to path that is a file" bash -c \
+  ": >'$TMP/depsfile'; '$EGOMAT' deps download --dry-run --manager pacman --to '$TMP/depsfile' oxipng >/dev/null 2>&1; [ \$? -eq 1 ]"
+check "deps download rejects control characters in --to" bash -c \
+  "bad=\$(printf 'x\ny'); '$EGOMAT' deps download --dry-run --manager pacman --to \"\$bad\" oxipng >/dev/null 2>&1; [ \$? -eq 2 ]"
+
+# A stub package manager and sudo record their arguments and simulate the
+# result, so install/download can be exercised end to end without root or
+# network access.
+STUBBIN="$TMP/depsstub"
+FAKEBIN="$TMP/depsfake"
+STUBLOG="$TMP/depsstub.log"
+mkdir -p -- "$STUBBIN" "$FAKEBIN"
+cat >"$STUBBIN/sudo" <<'EOF'
+#!/usr/bin/env bash
+printf 'sudo' >>"$EGOMAT_TEST_STUB_LOG"
+printf ' %s' "$@" >>"$EGOMAT_TEST_STUB_LOG"
+printf '\n' >>"$EGOMAT_TEST_STUB_LOG"
+exec "$@"
+EOF
+cat >"$STUBBIN/pacman" <<'EOF'
+#!/usr/bin/env bash
+printf 'pacman' >>"$EGOMAT_TEST_STUB_LOG"
+printf ' %s' "$@" >>"$EGOMAT_TEST_STUB_LOG"
+printf '\n' >>"$EGOMAT_TEST_STUB_LOG"
+cachedir=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "--cachedir" ]; then cachedir=$a; fi
+  prev=$a
+done
+if [ -n "$cachedir" ]; then
+  : >"$cachedir/example.pkg.tar.zst"
+  exit 0
+fi
+for a in "$@"; do
+  if [ "$a" = oxipng ]; then
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$EGOMAT_TEST_FAKE_BIN/oxipng"
+  fi
+done
+chmod +x "$EGOMAT_TEST_FAKE_BIN"/* 2>/dev/null
+exit 0
+EOF
+cat >"$STUBBIN/apt-get" <<'EOF'
+#!/usr/bin/env bash
+printf 'apt-get' >>"$EGOMAT_TEST_STUB_LOG"
+printf ' %s' "$@" >>"$EGOMAT_TEST_STUB_LOG"
+printf ' cwd=%s\n' "$PWD" >>"$EGOMAT_TEST_STUB_LOG"
+if [ "$1" = download ]; then : >"$PWD/pkg.deb"; fi
+exit 0
+EOF
+chmod +x "$STUBBIN/sudo" "$STUBBIN/pacman" "$STUBBIN/apt-get"
+: >"$STUBLOG"
+check "deps install without --yes refuses on a terminal-less stream" bash -c \
+  "PATH='$STUBBIN:$FAKEBIN:$DEPSBIN' EGOMAT_TEST_STUB_LOG='$STUBLOG' \
+   EGOMAT_TEST_FAKE_BIN='$FAKEBIN' '$EGOMAT' deps install --manager pacman oxipng \
+   </dev/null >/dev/null 2>&1; rc=\$?; [ \$rc -eq 1 ] && [ ! -s '$STUBLOG' ]"
+: >"$STUBLOG"
+check "deps install --yes runs the package manager and verifies the tool" bash -c \
+  "out=\$(PATH='$STUBBIN:$FAKEBIN:$DEPSBIN' EGOMAT_TEST_STUB_LOG='$STUBLOG' \
+   EGOMAT_TEST_FAKE_BIN='$FAKEBIN' '$EGOMAT' deps install --yes --manager pacman oxipng \
+   </dev/null 2>&1); rc=\$?; [ \$rc -eq 0 ] && \
+   printf '%s' \"\$out\" | grep -q 'pacman -S --needed --noconfirm oxipng' && \
+   printf '%s' \"\$out\" | grep -q 'Installed:'"
+check "deps install executed the package manager command" bash -c \
+  "grep -q '^pacman -S --needed --noconfirm oxipng\$' '$STUBLOG'"
+check "deps install skips tools that are already installed" bash -c \
+  "PATH='$STUBBIN:$FAKEBIN:$DEPSBIN' EGOMAT_TEST_STUB_LOG='$STUBLOG' \
+   EGOMAT_TEST_FAKE_BIN='$FAKEBIN' '$EGOMAT' deps install --dry-run --manager pacman oxipng \
+   | grep -q 'already installed: oxipng'"
+: >"$STUBLOG"
+check "deps download --yes fetches packages into --to" bash -c \
+  "out=\$(PATH='$STUBBIN:$FAKEBIN:$DEPSBIN' EGOMAT_TEST_STUB_LOG='$STUBLOG' \
+   EGOMAT_TEST_FAKE_BIN='$FAKEBIN' '$EGOMAT' deps download --yes --manager pacman \
+   --to '$TMP/depspkgs' oxipng </dev/null 2>&1); rc=\$?; \
+   [ \$rc -eq 0 ] && [ -f '$TMP/depspkgs/example.pkg.tar.zst' ] && \
+   printf '%s' \"\$out\" | grep -q 'Downloaded 1 file' && \
+   printf '%s' \"\$out\" | grep -q 'pacman -U'"
+check "deps download --yes runs apt-get inside --to" bash -c \
+  "PATH='$STUBBIN:$FAKEBIN:$DEPSBIN' EGOMAT_TEST_STUB_LOG='$STUBLOG' \
+   EGOMAT_TEST_FAKE_BIN='$FAKEBIN' '$EGOMAT' deps download --yes --manager apt-get \
+   --to '$TMP/apt pkgs' oxipng </dev/null >/dev/null 2>&1 && [ -f '$TMP/apt pkgs/pkg.deb' ]"
+
+# shell completions
+check "bash completion suggests deps" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat de); COMP_CWORD=1
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *deps* ]]"
+check "bash completion suggests deps subcommands" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat deps ''); COMP_CWORD=2
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *install* ]]"
+check "bash completion suggests deps options" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat deps --); COMP_CWORD=2
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *--manager* ]]"
+check "bash completion suggests deps targets" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat deps install ''); COMP_CWORD=3
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *oxipng* ]]"
+check "bash completion completes --manager values" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat deps --manager ''); COMP_CWORD=3
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *pacman* ]]"
+check "bash completion keeps formats --to formats" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat formats --to ''); COMP_CWORD=3
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *avif* ]]"
+if command -v fish >/dev/null 2>&1; then
+  check "fish completion suggests deps" bash -c \
+    "fish -c 'set -g fish_complete_path; source \"$ROOT/share/completions/egomat.fish\"; complete -C\"egomat de\"' | grep -q deps"
+  check "fish completion suggests deps targets" bash -c \
+    "fish -c 'set -g fish_complete_path; source \"$ROOT/share/completions/egomat.fish\"; complete -C\"egomat deps install ox\"' | grep -q oxipng"
+fi
+check "dependencies doc documents the deps command" bash -c \
+  "grep -q 'egomat deps check' '$ROOT/docs/dependencies.md' && grep -q 'egomat.deps/1' '$ROOT/docs/dependencies.md'"
+
 # Interruption: a converter that hangs lets us signal the whole batch. A
 # background job of a shell without job control inherits SIGINT as ignored
 # (POSIX), so the batch is started with job control on: it gets its own

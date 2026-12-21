@@ -22,10 +22,11 @@ _egomat_preset_names() {
 
 _egomat_complete() {
   local cur prev cmd cmd_i word i want f
-  local commands="convert optimize resize info formats doctor assistant menu install uninstall version help completion"
+  local commands="convert optimize resize info formats doctor deps assistant menu install uninstall version help completion"
   local formats="png jpg jpeg webp avif gif bmp tiff tif ico pdf"
   local levels="light lossless fast balanced normal default mid aggressive max maximum strong heavy"
   local conflicts="rename skip overwrite ask"
+  local depnames="reader webp avif pdf svg optimize dialog notify imagemagick ffmpeg cwebp dwebp webpmux avifenc img2pdf rsvg-convert inkscape resvg oxipng optipng zopflipng pngquant jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send"
   local opts
   local -a pos=()
   COMPREPLY=()
@@ -47,8 +48,15 @@ _egomat_complete() {
 
   # The previous word is an option that expects a value: complete that.
   case $prev in
-    -f|--format|--to)
+    -f|--format)
       COMPREPLY=( $(compgen -W "$formats" -- "$cur") )
+      return 0 ;;
+    --to)
+      if [ "$cmd" = deps ]; then
+        COMPREPLY=( $(compgen -d -- "$cur") )
+      else
+        COMPREPLY=( $(compgen -W "$formats" -- "$cur") )
+      fi
       return 0 ;;
     --from)
       COMPREPLY=( $(compgen -W "$formats svg svgz" -- "$cur") )
@@ -58,6 +66,9 @@ _egomat_complete() {
       return 0 ;;
     --on-conflict)
       COMPREPLY=( $(compgen -W "$conflicts" -- "$cur") )
+      return 0 ;;
+    --manager)
+      COMPREPLY=( $(compgen -W "pacman apt-get dnf zypper apk" -- "$cur") )
       return 0 ;;
     -o|--outdir|--output-dir|--prefix)
       COMPREPLY=( $(compgen -d -- "$cur") )
@@ -80,6 +91,12 @@ _egomat_complete() {
     --preset=*)
       mapfile -t COMPREPLY < <(_egomat_preset_names "${cur#*=}")
       return 0 ;;
+    --manager=*)
+      COMPREPLY=( $(compgen -W "pacman apt-get dnf zypper apk" -- "${cur#*=}") )
+      return 0 ;;
+    --to=*)
+      COMPREPLY=( $(compgen -d -- "${cur#*=}") )
+      return 0 ;;
   esac
 
   # Positional words already typed after the command. Options and their
@@ -93,7 +110,7 @@ _egomat_complete() {
     case $word in
       --) end_opts=1 ;;
       --*=*) ;;
-      -f|--format|-q|--quality|-r|--resize|--size|-o|--outdir|--output-dir|-s|--suffix|-l|--level|--on-conflict|--prefix|--files-from|--files-from0|--from|--to|--preset)
+      -f|--format|-q|--quality|-r|--resize|--size|-o|--outdir|--output-dir|-s|--suffix|-l|--level|--on-conflict|--prefix|--files-from|--files-from0|--from|--to|--preset|--manager)
         want=1 ;;
       -*) ;;
       *) pos+=("$word") ;;
@@ -114,6 +131,8 @@ _egomat_complete() {
         opts="--recursive --files-from --files-from0 --json --quiet --verbose -h --help" ;;
       formats)
         opts="--from --to -h --help" ;;
+      deps)
+        opts="--json --missing --all --dry-run --yes --to --manager -n -y -h --help" ;;
       install)
         opts="--user --system --prefix --no-kde --no-freedesktop --no-app --no-completions --gui --no-gui -n --dry-run -h --help" ;;
       uninstall)
@@ -135,6 +154,16 @@ _egomat_complete() {
       return 0 ;;
     completion)
       [ ${#pos[@]} -eq 0 ] && COMPREPLY=( $(compgen -W "bash zsh fish" -- "$cur") )
+      return 0 ;;
+    deps)
+      if [ ${#pos[@]} -eq 0 ]; then
+        COMPREPLY=( $(compgen -W "check install setup download" -- "$cur") )
+        return 0
+      fi
+      case ${pos[0]} in
+        install|setup|add|download|fetch|get)
+          COMPREPLY=( $(compgen -W "$depnames" -- "$cur") ) ;;
+      esac
       return 0 ;;
     menu)
       if [ ${#pos[@]} -eq 0 ]; then

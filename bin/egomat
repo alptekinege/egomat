@@ -67,7 +67,7 @@ if [ ! -d "$EGOMAT_LIBDIR" ]; then
   done
 fi
 
-for _lib in common tools ui convert optimize menu; do
+for _lib in common tools ui convert optimize menu deps; do
   if [ ! -f "$EGOMAT_LIBDIR/egomat-$_lib.sh" ] ||
      [ ! -r "$EGOMAT_LIBDIR/egomat-$_lib.sh" ]; then
     printf 'egomat: error: missing library: %s\n' "$EGOMAT_LIBDIR/egomat-$_lib.sh" >&2
@@ -145,6 +145,7 @@ case $cmd in
   info)        cmd_info "$@" ;;
   formats|format) cmd_formats "$@" ;;
   doctor)        cmd_doctor "$@" ;;
+  deps|dependencies) cmd_deps "$@" ;;
   assistant|gui)  cmd_assistant "$@" ;;
   menu)        cmd_menu "$@" ;;
   install)     cmd_install "$@" ;;

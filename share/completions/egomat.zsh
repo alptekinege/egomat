@@ -20,6 +20,7 @@ _egomat() {
     'info:show image properties'
     'formats:list installed image tools and target formats'
     'doctor:check this machine and suggest fixes'
+    'deps:check, install, or download image dependencies'
     'assistant:interactive wizard for file-manager use'
     'menu:entry point used by the desktop actions'
     'install:install the command and desktop actions'
@@ -45,10 +46,18 @@ _egomat() {
 
   # The previous word is an option that expects a value: complete that.
   case ${words[CURRENT-1]} in
-    -f|--format|--to) _values 'format' $formats; return ;;
+    -f|--format) _values 'format' $formats; return ;;
+    --to)
+      if [[ $cmd == deps ]]; then
+        _files -/
+      else
+        _values 'format' $formats
+      fi
+      return ;;
     --from) _values 'format' $formats svg svgz; return ;;
     -l|--level)  _values 'level' $levels; return ;;
     --on-conflict) _values 'conflict policy' $conflicts; return ;;
+    --manager) _values 'package manager' pacman apt-get dnf zypper apk; return ;;
     -o|--outdir|--output-dir|--prefix) _files -/; return ;;
     --files-from|--files-from0|--config) _files; return ;;
     --preset)
@@ -72,7 +81,7 @@ _egomat() {
     case $word in
       --) end_opts=1 ;;
       --*=*) ;;
-      -f|--format|-q|--quality|-r|--resize|--size|-o|--outdir|--output-dir|-s|--suffix|-l|--level|--on-conflict|--prefix|--files-from|--files-from0|--from|--to|--preset)
+      -f|--format|-q|--quality|-r|--resize|--size|-o|--outdir|--output-dir|-s|--suffix|-l|--level|--on-conflict|--prefix|--files-from|--files-from0|--from|--to|--preset|--manager)
         want=1 ;;
       -*) ;;
       *) pos+=("$word") ;;
@@ -102,6 +111,9 @@ _egomat() {
               -h --help) ;;
       formats)
         opts=(--from --to -h --help) ;;
+      deps)
+        opts=(--json --missing --all --dry-run --yes --to --manager
+              -n -y -h --help) ;;
       install)
         opts=(--user --system --prefix --no-kde --no-freedesktop --no-app
               --no-completions --gui --no-gui -n --dry-run -h --help) ;;
@@ -122,6 +134,16 @@ _egomat() {
       ;;
     completion)
       (( ${#pos} )) || _values 'shell' bash zsh fish
+      ;;
+    deps)
+      if (( ! ${#pos} )); then
+        _values 'command' check install setup download
+      elif [[ ${pos[1]} == (install|setup|add|download|fetch|get) ]]; then
+        _values 'dependency' reader webp avif pdf svg optimize dialog notify \
+          imagemagick ffmpeg cwebp dwebp webpmux avifenc img2pdf \
+          rsvg-convert inkscape resvg oxipng optipng zopflipng pngquant \
+          jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send
+      fi
       ;;
     menu)
       if (( ! ${#pos} )); then

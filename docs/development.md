@@ -25,6 +25,7 @@ lib/egomat-ui.sh        dialog helpers
 lib/egomat-convert.sh   conversion and resize engine
 lib/egomat-optimize.sh  optimization engine
 lib/egomat-menu.sh      assistant, usage, and the formats report
+lib/egomat-deps.sh      dependency registry and the deps command
 share/                  desktop, file-manager, and shell-completion templates
 share/presets/          example presets read by --preset (web, sharing,
                         archive, lossless)

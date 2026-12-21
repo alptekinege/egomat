@@ -14,6 +14,7 @@ Usage:
   $EGOMAT_NAME info FILE...
   $EGOMAT_NAME formats [--from FMT --to FMT]
   $EGOMAT_NAME doctor
+  $EGOMAT_NAME deps [check|install|download] [options]
   $EGOMAT_NAME assistant [FILE...]
   $EGOMAT_NAME menu ACTION [PARAM] FILE...
   $EGOMAT_NAME install [options]
@@ -96,6 +97,13 @@ Menu actions (used by the desktop entries):
   The words "custom" (FORMAT), "ask" (LEVEL) and "ask" (GEOMETRY) open a
   prompt instead.
 
+Dependencies:
+  $EGOMAT_NAME deps             check which image tools are installed
+  $EGOMAT_NAME deps install     install missing packages (--all, --dry-run, --yes)
+  $EGOMAT_NAME deps download    fetch packages for offline use (--to DIR)
+  Run "$EGOMAT_NAME help deps" for target names (tools or groups such as
+  optimize and svg), options, package-manager detection, and details.
+
 Global options (before the command):
   --quiet   --verbose   --no-ui   --ui   --ui=none|auto|dialog --config FILE
   (--quiet/--verbose also work after convert, optimize, resize, and info.)
@@ -174,12 +182,14 @@ Examples:
   $EGOMAT_NAME info -- shot.png
   $EGOMAT_NAME info --recursive photos/
   $EGOMAT_NAME doctor
+  $EGOMAT_NAME deps check
 
 Conversion needs ImageMagick, ffmpeg, cwebp/avifenc or img2pdf.
 Optimization needs any of oxipng, optipng, pngquant, jpegoptim, gifsicle,
 svgo, cwebp/webpmux or ImageMagick. Run "$EGOMAT_NAME formats" to see what
-this machine has, or "$EGOMAT_NAME doctor" to check the machine and get a
-suggested fix for each problem.
+this machine has, "$EGOMAT_NAME doctor" to check the machine and get a
+suggested fix for each problem, or "$EGOMAT_NAME deps" to check, install,
+or download the missing dependencies with the system package manager.
 EOF
 }
 
@@ -854,7 +864,7 @@ Usage:
   $EGOMAT_NAME COMMAND -h
 
 COMMAND is one of:
-  convert  optimize  resize  info  formats  doctor  assistant  menu
+  convert  optimize  resize  info  formats  doctor  deps  assistant  menu
   install  uninstall  completion  version  help
 
 With no COMMAND, the general help is shown. With a COMMAND, that
@@ -879,6 +889,7 @@ show_usage_for() {
     info) usage_info ;;
     formats|format) usage_formats ;;
     doctor) usage_doctor ;;
+    deps|dependencies) usage_deps ;;
     assistant|gui) usage_assistant ;;
     menu) usage_menu ;;
     install) usage_install ;;

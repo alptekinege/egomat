@@ -57,6 +57,11 @@ adds a small window and system-tray app on top of the same commands.
   overrides the configuration file, which overrides the built-in defaults.
   Example presets (`web`, `sharing`, `archive`, `lossless`) ship with egomat
   and are never applied without `--preset`.
+- **Dependency helper**: `egomat deps check` reports which readers, encoders,
+  and optimizers are installed (with `--json` for scripts), while
+  `egomat deps install` and `egomat deps download` turn missing tools into
+  package-manager commands for pacman, apt-get, dnf, zypper, or apk — printing
+  the exact packages and asking before running anything.
 - **Right-click actions** for Dolphin, Nautilus, Nemo, Thunar, and Caja.
 
 ## Quick start
@@ -78,6 +83,8 @@ egomat info -- shot.png
 egomat formats                # see which backends you have
 egomat formats --from jpg --to avif   # check one exact conversion
 egomat doctor                 # check the setup, with suggested fixes
+egomat deps check             # check or install the image-tool dependencies
+egomat deps install --all     # install missing packages (asks first)
 ```
 
 For a system install, the GUI build, updating, and uninstalling, see

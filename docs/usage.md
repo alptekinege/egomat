@@ -17,6 +17,9 @@ egomat info --recursive photos/
 egomat formats
 egomat formats --from jpg --to avif
 egomat doctor
+egomat deps check
+egomat deps install --dry-run --all
+egomat deps download --all --to ./packages
 egomat assistant
 ```
 
@@ -27,6 +30,14 @@ command synopsis and option list, `egomat help COMMAND` (for example
 `egomat doctor` checks the machine itself — required utilities, readers,
 backends, dialogs, file-manager actions, and install paths — and prints a
 suggested next step for every problem it finds.
+`egomat deps check` focuses on the external image tools: it reports which
+readers, encoders, and optimizers are present (with `--json` for scripts) and
+exits 4 when no image reader is installed. `egomat deps install` and
+`egomat deps download` turn missing tools into package-manager commands for
+pacman, apt-get, dnf, zypper, or apk; both print the exact packages and ask
+before running anything, and `--all`, tool names, or group names such as
+`optimize` select what to act on. See [Dependencies](dependencies.md) for the
+full description, JSON schema, and package table.
 `egomat formats --from jpg --to avif` answers one exact conversion: whether
 it is possible with the tools installed here, which backend `convert` would
 attempt first, and the fallback backends it would consider in order with the

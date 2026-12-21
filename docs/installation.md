@@ -20,6 +20,12 @@ Egomat needs Bash 4.2 or newer and the usual GNU coreutils. The command itself
 has no build step. Building the optional GUI additionally needs Go 1.23 or
 newer; the installer checks both before it writes anything.
 
+The image backends are optional and installed separately: after installing
+Egomat, `egomat deps check` reports which readers and optimizers are present,
+and `egomat deps install` (or `egomat deps install --all`) prints the exact
+package command for the system package manager and asks before running it.
+See [Dependencies](dependencies.md).
+
 Preview every change first:
 
 ```sh

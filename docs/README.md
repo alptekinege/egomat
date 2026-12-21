@@ -5,7 +5,7 @@ for a quick overview, then pick the topic you need.
 
 | Guide | What it covers |
 | --- | --- |
-| [Installation](installation.md) | Prerequisites, user and system installs, the optional GUI build, updating, and uninstalling. |
+| [Installation](installation.md) | Curl setup, prerequisites, user and system installs, the optional GUI build, updating, and uninstalling. |
 | [Usage](usage.md) | The `convert`, `optimize`, `resize`, and `info` commands, directory and file-list input, exit codes, and shell completions. |
 | [Optimization](optimization.md) | How optimization decides to keep a result, backups, validation, resource limits, and the `light` / `balanced` / `aggressive` levels. |
 | [Desktop and GUI](desktop-and-gui.md) | The Dolphin menu and other file-manager actions, plus the optional `egomat-gui` window and tray app. |

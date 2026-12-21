@@ -2,12 +2,53 @@
 
 [Back to documentation](README.md) · [Main README](../README.md)
 
+## Curl setup
+
+For a machine without a checkout, `setup.sh` wraps source download, dependency
+installation, `install.sh`, and verification in one curl-friendly script:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash
+```
+
+It checks Linux, Bash 4.2+, the core utilities, and `curl`/`tar` when it needs
+to download; fetches the selected GitHub ref into a private temporary
+directory that is removed on exit; plans and installs a missing required image
+reader through `egomat deps` (or every missing optional tool with
+`--all-deps`); runs `install.sh`; creates
+`${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets/` when it is absent; and
+verifies the result with `egomat version`, `egomat deps check`, and
+`egomat doctor`. Re-running it repairs or updates the install, existing
+configuration and preset files are never overwritten, and it never edits
+`PATH` or shell startup files (it prints the line to add when the bin directory
+is not on `PATH`).
+
+When the script is piped from curl, stdin belongs to the script, so package
+confirmation is read from `/dev/tty`. Pass `--yes` for unattended runs or when
+no terminal is available. `--dry-run` shows the dependency plan and the
+installer plan without changing anything, and `--no-deps` requires an image
+reader to be installed already.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --all-deps
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | sudo bash -s -- --system --yes
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --prefix "$HOME/opt/egomat"
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --ref main
+```
+
+From a checkout, `bash ./setup.sh` uses that checkout automatically; pass
+`--ref REF` (or `EGOMAT_REPO=OWNER/REPO`) to download a GitHub branch, tag, or
+commit instead (for example `--ref v1.0.0`). `--gui` is passed to `install.sh`
+and needs a sibling `../egomat-gui` checkout and Go 1.23+. Run
+`bash ./setup.sh --help` for the full option list and exit statuses.
+
 ## Before you install
 
-The installer runs local source and does not modify your shell startup files
-or start a service. The optional `--gui` build needs a sibling checkout of
-[EgoOSS/egomat-gui](https://github.com/EgoOSS/egomat-gui). From the Egomat
-checkout root, clone it beside Egomat:
+The local installer (`install.sh`) runs local source and does not modify your
+shell startup files or start a service. The optional `--gui` build needs a
+sibling checkout of [EgoOSS/egomat-gui](https://github.com/EgoOSS/egomat-gui).
+From the Egomat checkout root, clone it beside Egomat:
 
 ```sh
 git clone https://github.com/EgoOSS/egomat-gui.git ../egomat-gui

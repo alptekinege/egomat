@@ -15,7 +15,7 @@ EGOMAT="$ROOT/bin/egomat"
 export EGOMAT_UI=none
 
 # Work whether or not the checked-out files carry the executable bit.
-chmod +x "$EGOMAT" "$ROOT/install.sh" "$ROOT/uninstall.sh" 2>/dev/null || true
+chmod +x "$EGOMAT" "$ROOT/install.sh" "$ROOT/setup.sh" "$ROOT/uninstall.sh" 2>/dev/null || true
 
 fails=0
 checks=0
@@ -310,6 +310,28 @@ check "installer dry run lists completions" bash -c \
   "'$ROOT/install.sh' --prefix '$TMP/inst' --dry-run | grep -q 'vendor_completions.d'"
 check "installer dry run can skip completions" bash -c \
   "! '$ROOT/install.sh' --prefix '$TMP/inst' --no-completions --dry-run | grep -q 'vendor_completions.d'"
+check "setup.sh syntax is valid bash" bash -n "$ROOT/setup.sh"
+check "setup.sh help runs" bash "$ROOT/setup.sh" --help
+check "setup.sh dry run changes nothing" bash -c "
+  st='$TMP/setup-dry'; mkdir -p \"\$st\";
+  env HOME=\"\$st/home\" XDG_CONFIG_HOME=\"\$st/home/.config\" \
+    '$ROOT/setup.sh' --dry-run --no-deps --prefix \"\$st/prefix\" \
+    --no-kde --no-freedesktop --no-app --no-completions >\"\$st/out.log\" 2>&1 &&
+  ! test -e \"\$st/prefix\" && ! test -e \"\$st/home/.config/egomat\" &&
+  grep -q 'Dry run complete' \"\$st/out.log\""
+check "setup.sh installs idempotently into a private prefix" bash -c "
+  st='$TMP/setup-run'; mkdir -p \"\$st/home\" \"\$st/prefix\";
+  env HOME=\"\$st/home\" XDG_CONFIG_HOME=\"\$st/home/.config\" \
+    '$ROOT/setup.sh' --no-deps --prefix \"\$st/prefix\" \
+    --no-kde --no-freedesktop --no-app --no-completions >\"\$st/one.log\" 2>&1 &&
+  env HOME=\"\$st/home\" XDG_CONFIG_HOME=\"\$st/home/.config\" \
+    '$ROOT/setup.sh' --no-deps --prefix \"\$st/prefix\" \
+    --no-kde --no-freedesktop --no-app --no-completions >\"\$st/two.log\" 2>&1 &&
+  \"\$st/prefix/bin/egomat\" version >/dev/null &&
+  test -d \"\$st/home/.config/egomat/presets\" &&
+  grep -q 'already exist' \"\$st/two.log\""
+check "installation docs describe curl setup" bash -c \
+  "grep -q 'setup.sh' '$ROOT/docs/installation.md' && grep -q 'setup.sh' '$ROOT/README.md'"
 
 # --- dry run ---------------------------------------------------------------
 dry="$TMP/dry"

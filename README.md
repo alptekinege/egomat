@@ -68,9 +68,32 @@ adds a small window and system-tray app on top of the same commands.
 
 Requires Bash 4.2+ [and ImageMagick or FFmpeg](docs/dependencies.md).
 
+Copy the line below (use the copy button on the code block) and run it in a
+terminal:
+
 ```sh
-bash ./install.sh --dry-run   # preview first
-bash ./install.sh             # user install (~/.local/bin/egomat)
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash
+```
+
+The setup script checks prerequisites, downloads Egomat into a temporary
+directory, installs a missing image reader (ImageMagick) and Egomat itself,
+prepares the user config and preset directories, and verifies the result with
+`egomat doctor`. It is safe to re-run and never overwrites your configuration
+or presets. Pass options after `bash -s --`, for example `--yes` for
+unattended package installation, `--all-deps` for every optional tool, or
+`--dry-run` to preview:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --yes
+```
+
+From a checkout, run the local setup or installer directly (preview first with
+`--dry-run`):
+
+```sh
+bash ./setup.sh                # prerequisites, dependencies, install, verify
+bash ./install.sh --dry-run    # preview the installer only
+bash ./install.sh              # user install (~/.local/bin/egomat)
 ```
 
 Then:

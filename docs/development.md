@@ -30,6 +30,8 @@ share/                  desktop, file-manager, and shell-completion templates
 share/presets/          example presets read by --preset (web, sharing,
                         archive, lossless)
 docs/                   user guides (this folder)
+setup.sh                curl-friendly setup script (prereqs, deps, install,
+                        verify)
 install.sh              installer
 update.sh               checkout updater and installer
 uninstall.sh            uninstaller

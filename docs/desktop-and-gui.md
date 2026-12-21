@@ -27,6 +27,14 @@ The installer can add actions for:
 The locations follow `XDG_DATA_HOME` and `XDG_CONFIG_HOME` where applicable.
 Every action invokes the same `egomat` command.
 
+## Application entry
+
+The installer adds an **Egomat** entry to the application menu. It runs
+`egomat gui`, which opens the optional `egomat-gui` window and tray app when
+that companion is installed and falls back to the `assistant` dialog wizard
+when it is not. The command accepts files to load at startup, and
+`egomat help gui` lists its options.
+
 ## Desktop GUI and tray
 
 `egomat-gui` is a small optional companion written in Go. It never edits images
@@ -47,9 +55,10 @@ go build -o build/egomat-gui .
 
 To install it alongside the CLI instead, run `bash ./install.sh --gui` from
 the Egomat checkout root. This builds the sibling checkout at `../egomat-gui`,
-places the binary at `~/.local/bin/egomat-gui`, and adds an application-menu
-entry named **Egomat Tray**. The binary looks for `egomat` next to itself
-first, then on `PATH`, then at `~/.local/bin/egomat`.
+places the binary at `~/.local/bin/egomat-gui`, and makes the **Egomat**
+application entry open the GUI; it also adds a separate **Egomat Tray** entry.
+The binary looks for `egomat` next to itself first, then on `PATH`, then at
+`~/.local/bin/egomat`.
 
 The window offers:
 

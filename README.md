@@ -30,7 +30,9 @@ file manager. Egomat is plain Bash (no build step) and delegates the actual
 image work to the tools you already have (ImageMagick, FFmpeg, `cwebp`,
 `jpegoptim`, and friends), so it never overwrites your originals by accident.
 An optional Go companion, [`egomat-gui`](https://github.com/EgoOSS/egomat-gui),
-adds a small window and system-tray app on top of the same commands.
+adds a small window and system-tray app on top of the same commands. The
+application-menu entry runs `egomat gui`, which opens `egomat-gui` when it is
+installed and falls back to the built-in assistant dialog otherwise.
 
 ## Features
 

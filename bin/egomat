@@ -36,6 +36,10 @@ case $_egomat_self in
     _t=$(command -v -- "$_egomat_self" 2>/dev/null) && [ -n "$_t" ] && _egomat_self=$_t
     ;;
 esac
+# Keep the directory the launcher was invoked from before resolving symlinks:
+# installed launchers live in $PREFIX/bin and the optional egomat-gui sits
+# next to them, even when the launcher links into $PREFIX/lib/egomat/bin.
+EGOMAT_LAUNCH_DIR=$(cd -P -- "$(dirname -- "$_egomat_self")" >/dev/null 2>&1 && pwd) || EGOMAT_LAUNCH_DIR=""
 _egomat_hops=0
 while [ -L "$_egomat_self" ]; do
   if [ "$_egomat_hops" -ge 40 ]; then
@@ -146,7 +150,8 @@ case $cmd in
   formats|format) cmd_formats "$@" ;;
   doctor)        cmd_doctor "$@" ;;
   deps|dependencies) cmd_deps "$@" ;;
-  assistant|gui)  cmd_assistant "$@" ;;
+  assistant)     cmd_assistant "$@" ;;
+  gui)           cmd_gui "$@" ;;
   menu)        cmd_menu "$@" ;;
   install)     cmd_install "$@" ;;
   uninstall)   cmd_uninstall "$@" ;;

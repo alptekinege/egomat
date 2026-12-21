@@ -99,7 +99,9 @@ bash ./install.sh
 
 The default user install puts the command at `~/.local/bin/egomat`, the program
 files under `~/.local/lib/egomat`, and desktop actions under the XDG data
-directory (usually `~/.local/share`). Add `~/.local/bin` to `PATH` if needed.
+directory (usually `~/.local/share`). Its application-menu entry runs
+`egomat gui`, which launches `egomat-gui` when installed and otherwise falls
+back to the assistant dialog. Add `~/.local/bin` to `PATH` if needed.
 Bash, Zsh, and Fish completions are installed into the standard completion
 directories; open a new shell to pick them up.
 

@@ -16,6 +16,7 @@ Usage:
   $EGOMAT_NAME doctor
   $EGOMAT_NAME deps [check|install|download] [options]
   $EGOMAT_NAME assistant [FILE...]
+  $EGOMAT_NAME gui [FILE...]
   $EGOMAT_NAME menu ACTION [PARAM] FILE...
   $EGOMAT_NAME install [options]
   $EGOMAT_NAME uninstall [options]
@@ -708,13 +709,40 @@ Behaviour:
   Opens a dialog (kdialog or zenity, whichever is installed) offering
   convert, resize, optimize, and info actions for the given files, or
   a file picker when no files are given. It runs the same commands as
-  the command line. "gui" is an alias for "assistant".
+  the command line. Use "gui" to prefer the optional egomat-gui app
+  when it is installed.
 
 Examples:
   $EGOMAT_NAME assistant
   $EGOMAT_NAME assistant -- photo.jpg photo.png
   $EGOMAT_NAME assistant photo.jpg
   $EGOMAT_NAME help assistant
+EOF
+}
+
+usage_gui() {
+  cat <<EOF
+$EGOMAT_NAME gui — open the graphical companion, or the assistant dialog.
+
+Usage:
+  $EGOMAT_NAME gui [FILE...]
+  $EGOMAT_NAME gui -- FILE...
+
+Options:
+  -h, --help           show this help and exit
+
+Behaviour:
+  Runs the optional egomat-gui window and tray app when it is installed
+  next to egomat (or found on PATH), forwarding files to load at startup
+  and options such as --no-tray. When egomat-gui is not installed, falls
+  back to the "assistant" dialog wizard. The desktop application entry
+  starts Egomat through this command.
+
+Examples:
+  $EGOMAT_NAME gui
+  $EGOMAT_NAME gui -- photo.jpg
+  $EGOMAT_NAME gui --no-tray
+  $EGOMAT_NAME help gui
 EOF
 }
 
@@ -864,8 +892,8 @@ Usage:
   $EGOMAT_NAME COMMAND -h
 
 COMMAND is one of:
-  convert  optimize  resize  info  formats  doctor  deps  assistant  menu
-  install  uninstall  completion  version  help
+  convert  optimize  resize  info  formats  doctor  deps  assistant  gui
+  menu  install  uninstall  completion  version  help
 
 With no COMMAND, the general help is shown. With a COMMAND, that
 command's options and examples are shown. Both forms exit 0; an
@@ -890,7 +918,8 @@ show_usage_for() {
     formats|format) usage_formats ;;
     doctor) usage_doctor ;;
     deps|dependencies) usage_deps ;;
-    assistant|gui) usage_assistant ;;
+    assistant) usage_assistant ;;
+    gui) usage_gui ;;
     menu) usage_menu ;;
     install) usage_install ;;
     uninstall) usage_uninstall ;;
@@ -1050,6 +1079,59 @@ cmd_menu() {
       die_usage "menu: unknown action: $verb"
       ;;
   esac
+}
+
+# ---------------------------------------------------------------------------
+# gui — launch the optional egomat-gui companion, or fall back to the assistant
+# ---------------------------------------------------------------------------
+
+# Print the path of egomat-gui when it is installed. A private prefix may not
+# be on PATH, so the launcher directory and the prefix's bin directory are
+# checked first; then PATH and the usual per-user install location.
+find_egomat_gui() {
+  local cand prefix_bin=""
+  if [ -n "${EGOMAT_LAUNCH_DIR:-}" ]; then
+    cand=$EGOMAT_LAUNCH_DIR/egomat-gui
+    if [ -f "$cand" ] && [ -x "$cand" ]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  fi
+  if [ -n "${EGOMAT_ROOT:-}" ]; then
+    prefix_bin=$(cd -P -- "$EGOMAT_ROOT/../../bin" 2>/dev/null && pwd) || prefix_bin=""
+    if [ -n "$prefix_bin" ]; then
+      cand=$prefix_bin/egomat-gui
+      if [ -f "$cand" ] && [ -x "$cand" ]; then
+        printf '%s\n' "$cand"
+        return 0
+      fi
+    fi
+  fi
+  cand=$(command -v -- egomat-gui 2>/dev/null) || cand=""
+  if [ -n "$cand" ] && [ -f "$cand" ] && [ -x "$cand" ]; then
+    printf '%s\n' "$cand"
+    return 0
+  fi
+  if [ -n "${HOME:-}" ]; then
+    cand=$HOME/.local/bin/egomat-gui
+    if [ -f "$cand" ] && [ -x "$cand" ]; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+cmd_gui() {
+  if args_have_help_flag "$@"; then
+    usage_gui
+    return 0
+  fi
+  local gui
+  if gui=$(find_egomat_gui); then
+    exec "$gui" "$@"
+  fi
+  cmd_assistant "$@"
 }
 
 # ---------------------------------------------------------------------------

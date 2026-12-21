@@ -22,6 +22,7 @@ _egomat() {
     'doctor:check this machine and suggest fixes'
     'deps:check, install, or download image dependencies'
     'assistant:interactive wizard for file-manager use'
+    'gui:open the graphical companion or assistant dialog'
     'menu:entry point used by the desktop actions'
     'install:install the command and desktop actions'
     'uninstall:remove an install recorded by install.sh'

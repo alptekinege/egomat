@@ -94,6 +94,7 @@ check "help info" "$EGOMAT" help info
 check "help formats" "$EGOMAT" help formats
 check "help doctor" "$EGOMAT" help doctor
 check "help assistant" "$EGOMAT" help assistant
+check "help gui" "$EGOMAT" help gui
 check "help menu" "$EGOMAT" help menu
 check "help install" "$EGOMAT" help install
 check "help uninstall" "$EGOMAT" help uninstall
@@ -109,6 +110,7 @@ check "formats --help" "$EGOMAT" formats --help
 check "doctor --help" "$EGOMAT" doctor --help
 check "doctor -h" "$EGOMAT" doctor -h
 check "assistant --help" "$EGOMAT" assistant --help
+check "gui --help" "$EGOMAT" gui --help
 check "menu --help" "$EGOMAT" menu --help
 check "install --help" "$EGOMAT" install --help
 check "uninstall --help" "$EGOMAT" uninstall --help
@@ -296,6 +298,11 @@ check "bash completion suggests doctor" bash -c "
   COMP_WORDS=(egomat doc); COMP_CWORD=1
   _egomat_complete
   [[ \" \${COMPREPLY[*]} \" == *doctor* ]]"
+check "bash completion suggests gui" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat gu); COMP_CWORD=1
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *gui* ]]"
 if command -v zsh >/dev/null 2>&1; then
   check "zsh completion script is valid zsh" bash -c \
     "'$EGOMAT' completion zsh >'$TMP/_egomat' && zsh -n '$TMP/_egomat'"
@@ -434,6 +441,39 @@ mkdir -p -- "$NLPICK"
 cp "$conf/photo.png" "$NLPICK/name.png"
 check "assistant refuses a picked name split by a newline" bash -c \
   "cd '$NLPICK' && ! env EGOMAT_UI=dialog FAKE_DIALOG_ANSWER=convert-webp FAKE_PICK='/nowhere/nl\\nname.png\\n' PATH='$FAKEDIALOG':\"\$PATH\" '$EGOMAT' assistant >/dev/null 2>&1 && ! test -e '$NLPICK/name.webp'"
+
+# gui prefers the optional companion next to the launcher and forwards args;
+# without it, gui falls back to the assistant dialog.
+GUIPREFIX="$TMP/gui-prefix"
+mkdir -p -- "$GUIPREFIX"
+ln -s -- "$EGOMAT" "$GUIPREFIX/egomat"
+cat >"$GUIPREFIX/egomat-gui" <<'EOF'
+#!/usr/bin/env bash
+printf 'fake-gui:%s\n' "$*"
+exit 7
+EOF
+chmod +x "$GUIPREFIX/egomat-gui"
+check "gui launches egomat-gui next to the launcher and forwards args" bash -c "
+  out=\$('$GUIPREFIX/egomat' gui -- '$TMP/photo.png' 2>/dev/null); rc=\$?
+  [ \$rc -eq 7 ] && [ \"\$out\" = 'fake-gui:-- $TMP/photo.png' ]"
+
+GUIFALLBACK="$TMP/gui-fallback"
+mkdir -p -- "$GUIFALLBACK/launch" "$GUIFALLBACK/home" "$GUIFALLBACK/path" "$GUIFALLBACK/dialog"
+ln -s -- "$EGOMAT" "$GUIFALLBACK/launch/egomat"
+for t in bash dirname readlink tr date sed awk grep; do
+  p=$(command -v "$t" 2>/dev/null) && ln -s "$p" "$GUIFALLBACK/path/$t"
+done
+cat >"$GUIFALLBACK/dialog/kdialog" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_DIALOG_LOG"
+exit 0
+EOF
+chmod +x "$GUIFALLBACK/dialog/kdialog"
+check "gui falls back to the assistant when egomat-gui is absent" bash -c "
+  env HOME='$GUIFALLBACK/home' PATH='$GUIFALLBACK/dialog:$GUIFALLBACK/path' \
+    EGOMAT_UI=dialog FAKE_DIALOG_LOG='$GUIFALLBACK/dialog.log' \
+    '$GUIFALLBACK/launch/egomat' gui >/dev/null 2>&1 &&
+  grep -q -- '--getopenfilename' '$GUIFALLBACK/dialog.log'"
 
 check "dry run with ask reports the pending decision" bash -c \
   "env EGOMAT_UI=dialog PATH='$FAKEDIALOG':\"\$PATH\" \
@@ -1641,6 +1681,8 @@ check "install manifest is private" bash -c \
 check "installer rendered the app entry" test -s "$FAKE/share/applications/egomat.desktop"
 check "installer substituted the launcher path into the app entry" bash -c \
   "grep -qF 'Exec=\"$FAKE/bin/egomat\"' '$FAKE/share/applications/egomat.desktop'"
+check "installer points the app entry at the gui command" bash -c \
+  "grep -qF 'Exec=\"$FAKE/bin/egomat\" gui' '$FAKE/share/applications/egomat.desktop'"
 KDEPREFIX="$TMP/kde-prefix"
 check "installer renders the KDE service menu" "$ROOT/install.sh" --prefix "$KDEPREFIX" --no-freedesktop
 check "KDE service menu is executable" test -x \

@@ -21,6 +21,7 @@ egomat deps check
 egomat deps install --dry-run --all
 egomat deps download --all --to ./packages
 egomat assistant
+egomat gui
 ```
 
 Use `--` before file names that begin with `-`. Run `egomat help` for the full

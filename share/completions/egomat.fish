@@ -73,6 +73,7 @@ complete -c egomat -n __fish_use_subcommand -a formats -d 'list installed image 
 complete -c egomat -n __fish_use_subcommand -a doctor -d 'check this machine and suggest fixes'
 complete -c egomat -n __fish_use_subcommand -a deps -d 'check, install, or download image dependencies'
 complete -c egomat -n __fish_use_subcommand -a assistant -d 'interactive wizard for file-manager use'
+complete -c egomat -n __fish_use_subcommand -a gui -d 'open the graphical companion or assistant dialog'
 complete -c egomat -n __fish_use_subcommand -a menu -d 'entry point used by the desktop actions'
 complete -c egomat -n __fish_use_subcommand -a install -d 'install the command and desktop actions'
 complete -c egomat -n __fish_use_subcommand -a uninstall -d 'remove an install recorded by install.sh'
@@ -126,7 +127,7 @@ complete -c egomat -n '__fish_seen_subcommand_from deps' -l to -r -f -a '(__fish
 complete -c egomat -n '__fish_seen_subcommand_from deps' -l manager -x -a 'pacman apt-get dnf zypper apk' -d 'package manager to use'
 
 # Positional words.
-complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor deps assistant menu install uninstall version help completion' -d 'command'
+complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion' -d 'command'
 complete -c egomat -n '__fish_seen_subcommand_from completion; and test (__egomat_positionals | count) -eq 0' -a 'bash zsh fish' -d 'shell'
 complete -c egomat -n '__fish_seen_subcommand_from deps; and test (__egomat_positionals | count) -eq 0' -a 'check install setup download' -d 'subcommand'
 complete -c egomat -n '__fish_seen_subcommand_from deps; and __egomat_positionals | string match -qr "^(install|setup|add|download|fetch|get)\$"' -a 'reader webp avif pdf svg optimize dialog notify imagemagick ffmpeg cwebp dwebp webpmux avifenc img2pdf rsvg-convert inkscape resvg oxipng optipng zopflipng pngquant jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send' -d 'dependency'
@@ -135,6 +136,6 @@ complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_posi
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 1; and __egomat_positionals | string match -q optimize' -a 'light lossless fast balanced normal default mid aggressive max maximum strong heavy ask'
 
 # File arguments. resize takes a geometry first; menu takes ACTION [PARAM].
-complete -c egomat -n '__fish_seen_subcommand_from convert optimize info assistant' -F
+complete -c egomat -n '__fish_seen_subcommand_from convert optimize info assistant gui' -F
 complete -c egomat -n '__fish_seen_subcommand_from resize; and test (__egomat_positionals | count) -ge 1' -F
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -ge 2' -F

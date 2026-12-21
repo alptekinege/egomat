@@ -22,7 +22,7 @@ _egomat_preset_names() {
 
 _egomat_complete() {
   local cur prev cmd cmd_i word i want f
-  local commands="convert optimize resize info formats doctor deps assistant menu install uninstall version help completion"
+  local commands="convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion"
   local formats="png jpg jpeg webp avif gif bmp tiff tif ico pdf"
   local levels="light lossless fast balanced normal default mid aggressive max maximum strong heavy"
   local conflicts="rename skip overwrite ask"

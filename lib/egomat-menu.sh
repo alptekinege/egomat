@@ -758,7 +758,8 @@ ACTION is one of:
 
 For convert, FORMAT may be "custom" to be prompted for. For optimize,
 LEVEL may be "ask" to be prompted for. For resize, GEOMETRY may be
-"ask" to be prompted for. Prompts need kdialog or zenity. This command
+"ask" to be prompted for, or size-050, size-075, size-125, or size-150
+for 50%, 75%, 125%, or 150% scaling. Prompts need kdialog or zenity. This command
 is what the .desktop entries invoke; most people use convert, optimize,
 resize, and info directly.
 
@@ -997,6 +998,19 @@ _menu_resize_ask() {
   cmd_resize "$geo" -- "$@"
 }
 
+# Scale presets use whole percentages accepted by ImageMagick geometry.
+_menu_resize_choose() {
+  local size
+  size=$(ui_choose "$EGOMAT_NAME" "Choose a size:" \
+    size-050 "Size 0,50 (50%)" \
+    size-075 "Size 0,75 (75%)" \
+    size-125 "Size 1,25 (125%)" \
+    size-150 "Size 1,50 (150%)" \
+    ask "Custom size…") || exit 0
+  [ -n "$size" ] || exit 0
+  cmd_menu resize "$size" -- "$@"
+}
+
 cmd_menu() {
   if args_have_help_flag "$@"; then
     usage_menu
@@ -1065,6 +1079,12 @@ cmd_menu() {
       if [ -z "$param" ] || [ "$param" = ask ]; then
         _menu_resize_ask "$@"
       else
+        case $param in
+          size-050) param=50% ;;
+          size-075) param=75% ;;
+          size-125) param=125% ;;
+          size-150) param=150% ;;
+        esac
         if ! check_geometry "$param"; then
           ui_error "$EGOMAT_NAME" "Invalid size: $(sanitize_display "$param")"
           exit "$EGOMAT_EXIT_USAGE"
@@ -1193,7 +1213,7 @@ cmd_assistant() {
     convert-gif)    cmd_convert -f gif  -- "${files[@]}" ;;
     convert-pdf)    cmd_convert -f pdf  -- "${files[@]}" ;;
     convert-custom) _menu_convert_custom "${files[@]}" ;;
-    resize)         _menu_resize_ask "${files[@]}" ;;
+    resize)         _menu_resize_choose "${files[@]}" ;;
     optimize-light) cmd_optimize -l light -- "${files[@]}" ;;
     optimize-balanced) cmd_optimize -l balanced -- "${files[@]}" ;;
     optimize-aggressive) cmd_optimize -l aggressive -- "${files[@]}" ;;

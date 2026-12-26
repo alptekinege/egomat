@@ -747,6 +747,10 @@ menu|Egomat...|assistant --
 convert-webp|Convert to WebP|menu convert webp
 convert-jpeg|Convert to JPEG|menu convert jpeg
 optimize-balanced|Optimize (balanced)|menu optimize balanced
+size-050|Size 0,50|menu resize size-050
+size-075|Size 0,75|menu resize size-075
+size-125|Size 1,25|menu resize size-125
+size-150|Size 1,50|menu resize size-150
 ACTIONS
 
   say "  Nemo actions -> $DATA_HOME/nemo/actions"
@@ -760,6 +764,10 @@ menu|Egomat...|assistant
 convert-webp|Convert to WebP|menu convert webp
 convert-jpeg|Convert to JPEG|menu convert jpeg
 optimize-balanced|Optimize (balanced)|menu optimize balanced
+size-050|Size 0,50|menu resize size-050
+size-075|Size 0,75|menu resize size-075
+size-125|Size 1,25|menu resize size-125
+size-150|Size 1,50|menu resize size-150
 ACTIONS
 
   say "  Thunar send-to -> $DATA_HOME/Thunar/sendto"
@@ -773,6 +781,10 @@ menu|Egomat...|assistant
 convert-webp|Convert to WebP|menu convert webp
 convert-jpeg|Convert to JPEG|menu convert jpeg
 optimize-balanced|Optimize (balanced)|menu optimize balanced
+size-050|Size 0,50|menu resize size-050
+size-075|Size 0,75|menu resize size-075
+size-125|Size 1,25|menu resize size-125
+size-150|Size 1,50|menu resize size-150
 ACTIONS
 
   # Caja scripts live in the user's XDG config, so only write them for a
@@ -788,6 +800,10 @@ menu|Egomat...|assistant --
 convert-webp|Convert to WebP|menu convert webp
 convert-jpeg|Convert to JPEG|menu convert jpeg
 optimize-balanced|Optimize (balanced)|menu optimize balanced
+size-050|Size 0,50|menu resize size-050
+size-075|Size 0,75|menu resize size-075
+size-125|Size 1,25|menu resize size-125
+size-150|Size 1,50|menu resize size-150
 ACTIONS
   fi
   return 0

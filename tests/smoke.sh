@@ -1665,6 +1665,15 @@ fi
 check "menu convert" "$EGOMAT" menu convert webp "$TMP/photo.png"
 check "menu optimize" "$EGOMAT" menu optimize light "$TMP/photo.png"
 check "menu info" "$EGOMAT" menu info "$TMP/photo.png"
+for preset in 050:320x240 075:480x360 125:800x600 150:960x720; do
+  size=${preset%%:*}
+  dimensions=${preset#*:}
+  cp -- "$TMP/photo.png" "$TMP/size-$size.png"
+  check "menu size $size scales to $dimensions" bash -c \
+    '"$1" menu resize "size-$2" "$3/size-$2.png" &&
+     [ "$("$4" "$3/size-$2-resized.png" -format "%wx%h" info:)" = "$5" ]' \
+    _ "$EGOMAT" "$size" "$TMP" "$IM" "$dimensions"
+done
 
 # --- installer -------------------------------------------------------------
 FAKE="$TMP/prefix"
@@ -1684,9 +1693,17 @@ check "installer substituted the launcher path into the app entry" bash -c \
 check "installer points the app entry at the gui command" bash -c \
   "grep -qF 'Exec=\"$FAKE/bin/egomat\" gui' '$FAKE/share/applications/egomat.desktop'"
 KDEPREFIX="$TMP/kde-prefix"
-check "installer renders the KDE service menu" "$ROOT/install.sh" --prefix "$KDEPREFIX" --no-freedesktop
+check "installer renders the KDE and file manager menus" "$ROOT/install.sh" --prefix "$KDEPREFIX"
 check "KDE service menu is executable" test -x \
   "$KDEPREFIX/share/kio/servicemenus/egomat.desktop"
+for size in 050 075 125 150; do
+  check "installed size $size actions" bash -c \
+    'test -s "$1/share/nemo/actions/egomat-size-$2.nemo_action" &&
+     test -s "$1/share/Thunar/sendto/egomat-size-$2.desktop" &&
+     test -s "$1/share/nautilus/scripts/Egomat/Size ${3}" &&
+     grep -q "menu resize size-$2" "$1/share/kio/servicemenus/egomat.desktop"' \
+    _ "$KDEPREFIX" "$size" "${size:0:1},${size:1}"
+done
 check "uninstall" "$ROOT/uninstall.sh" --prefix "$FAKE"
 check "uninstall removed the launcher" test ! -e "$FAKE/bin/egomat"
 check "uninstall preserved pre-existing Egomat script" test -s \

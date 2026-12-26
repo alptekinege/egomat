@@ -12,6 +12,7 @@ The Egomat submenu and assistant provide these actions:
 | Convert to WebP, AVIF, JPEG, PNG, GIF, or PDF | Writes a new file next to the source. |
 | Convert to… | Prompts for a target format. |
 | Resize… | Prompts for ImageMagick-style geometry. |
+| Size 0,50 / 0,75 / 1,25 / 1,50 | Resizes both dimensions to 50%, 75%, 125%, or 150% of the original. |
 | Show image details | Reports format, dimensions, and file size when a reader is available. |
 
 ## File managers

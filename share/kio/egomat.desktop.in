@@ -10,7 +10,7 @@ MimeType=image/png;image/jpeg;image/gif;image/webp;image/avif;image/bmp;image/ti
 
 X-KDE-Priority=TopLevel
 X-KDE-Submenu=Egomat
-Actions=OptimizeLight;OptimizeBalanced;OptimizeAggressive;OptimizeAsk;ConvertWebP;ConvertAvif;ConvertJpeg;ConvertPng;ConvertGif;ConvertPdf;ConvertCustom;Resize;Info;
+Actions=OptimizeLight;OptimizeBalanced;OptimizeAggressive;OptimizeAsk;ConvertWebP;ConvertAvif;ConvertJpeg;ConvertPng;ConvertGif;ConvertPdf;ConvertCustom;Size050;Size075;Size125;Size150;Resize;Info;
 
 [Desktop Action OptimizeLight]
 Name=Optimize (light, lossless)
@@ -59,6 +59,22 @@ Exec="@EGOMAT@" menu convert custom %F
 [Desktop Action Resize]
 Name=Resize…
 Exec="@EGOMAT@" menu resize ask %F
+
+[Desktop Action Size050]
+Name=Size 0,50 (50%)
+Exec="@EGOMAT@" menu resize size-050 %F
+
+[Desktop Action Size075]
+Name=Size 0,75 (75%)
+Exec="@EGOMAT@" menu resize size-075 %F
+
+[Desktop Action Size125]
+Name=Size 1,25 (125%)
+Exec="@EGOMAT@" menu resize size-125 %F
+
+[Desktop Action Size150]
+Name=Size 1,50 (150%)
+Exec="@EGOMAT@" menu resize size-150 %F
 
 [Desktop Action Info]
 Name=Show image details

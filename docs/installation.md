@@ -23,11 +23,32 @@ configuration and preset files are never overwritten, and it never edits
 `PATH` or shell startup files (it prints the line to add when the bin directory
 is not on `PATH`).
 
-When the script is piped from curl, stdin belongs to the script, so package
-confirmation is read from `/dev/tty`. Pass `--yes` for unattended runs or when
-no terminal is available. `--dry-run` shows the dependency plan and the
-installer plan without changing anything, and `--no-deps` requires an image
-reader to be installed already.
+When run in a terminal without any selection options, `setup.sh` starts with a
+short guided setup in English. Each question explains its options and offers a
+recommended default, so pressing Enter accepts the common path:
+
+1. **Install location** — user install under `~/.local` (default), system
+   install under `/usr/local`, or a custom prefix directory.
+2. **Image tools** — install only a missing image reader (default), every
+   missing optional format specialist, or no packages at all.
+3. **Desktop integration** — toggle the KDE/Dolphin service menu, other
+   file-manager actions, the application entry and icon, the shell
+   completions, and the optional `egomat-gui` app when its sibling sources and
+   Go are available.
+4. **Review** — a summary of the choices before anything runs; answer `n` to
+   cancel without changing anything.
+
+The guide appears only when no selection option (`--user`, `--system`,
+`--prefix`, `--no-deps`, `--all-deps`, or an integration flag) already
+answered its questions, and never in a dry run. `--interactive`/`-i` forces it
+even when options are given (they become the initial choices);
+`--no-interactive` or `--yes` skips it.
+
+When the script is piped from curl, stdin belongs to the script, so the guided
+setup and package confirmation read from `/dev/tty`. Pass `--yes` for
+unattended runs or when no terminal is available. `--dry-run` shows the
+dependency plan and the installer plan without changing anything, and
+`--no-deps` requires an image reader to be installed already.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --yes

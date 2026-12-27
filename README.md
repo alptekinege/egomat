@@ -80,9 +80,12 @@ curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | 
 The setup script checks prerequisites, downloads Egomat into a temporary
 directory, installs a missing image reader (ImageMagick) and Egomat itself,
 prepares the user config and preset directories, and verifies the result with
-`egomat doctor`. It is safe to re-run and never overwrites your configuration
-or presets. Pass options after `bash -s --`, for example `--yes` for
-unattended package installation, `--all-deps` for every optional tool, or
+`egomat doctor`. Run in a terminal, it first shows a short guided setup in
+English for install location, image tools, and desktop integration, with an
+explanation and a recommended default for each choice; press Enter to accept.
+It is safe to re-run and never overwrites your configuration or presets. Pass
+options after `bash -s --`, for example `--yes` for unattended package
+installation and to skip the guide, `--all-deps` for every optional tool, or
 `--dry-run` to preview:
 
 ```sh

@@ -24,6 +24,15 @@ PREFIX_ARG=""
 PREFIX_EXPLICIT=0
 DRY=0
 ASSUME_YES=0
+INTERACTIVE=auto
+MODE_EXPLICIT=0
+DEPS_EXPLICIT=0
+EXTRAS_EXPLICIT=0
+OPT_KDE=1
+OPT_FM=1
+OPT_APP=1
+OPT_COMPLETIONS=1
+OPT_GUI=0
 DEP_TARGET=required
 INSTALL_ARGS=()
 DEP_ARGS=()
@@ -77,6 +86,9 @@ Install egomat from a checkout, or directly with curl:
   curl -fsSL https://raw.githubusercontent.com/alptekinege/egomat/main/setup.sh | bash -s -- --all-deps --yes
 
 What it does:
+  0. in a terminal with no selection options, shows a short guided setup in
+     English for location, image tools, and desktop integration, each
+     explained with a recommended default
   1. verifies Linux, Bash 4.2+, the core utilities, and curl/tar when needed
   2. uses the local checkout or downloads the selected GitHub ref into a
      temporary directory that is removed when the script exits
@@ -95,7 +107,12 @@ Options:
   --no-deps           do not install packages; require an image reader already
   --all-deps          install every missing optional image tool as well
   --dry-run, -n       show the dependency and installer plan, change nothing
-  --yes, -y           do not ask before installing system packages
+  --yes, -y           do not ask questions; skip the guided setup and package
+                      confirmation
+  -i, --interactive   force the guided setup even when selection options are
+                      given (they become the starting choices)
+  --no-interactive    skip the guided setup; only the package confirmation
+                      prompt remains
   --gui               pass --gui to install.sh (needs ../egomat-gui and Go 1.23+)
   --no-gui            pass --no-gui to install.sh
   --no-kde            pass to install.sh: skip the KDE/Dolphin service menu
@@ -133,11 +150,13 @@ parse_args() {
     case $1 in
       --user)
         MODE=user
+        MODE_EXPLICIT=1
         INSTALL_ARGS+=(--user)
         shift
         ;;
       --system)
         MODE=system
+        MODE_EXPLICIT=1
         INSTALL_ARGS+=(--system)
         shift
         ;;
@@ -145,6 +164,7 @@ parse_args() {
         [ $# -ge 2 ] && [ -n "$2" ] || die_usage "--prefix needs a value"
         PREFIX_ARG=$2
         PREFIX_EXPLICIT=1
+        MODE_EXPLICIT=1
         INSTALL_ARGS+=(--prefix "$2")
         shift 2
         ;;
@@ -152,6 +172,7 @@ parse_args() {
         [ -n "${1#*=}" ] || die_usage "--prefix needs a value"
         PREFIX_ARG=${1#*=}
         PREFIX_EXPLICIT=1
+        MODE_EXPLICIT=1
         INSTALL_ARGS+=("$1")
         shift
         ;;
@@ -169,10 +190,12 @@ parse_args() {
         ;;
       --no-deps)
         DEP_TARGET=none
+        DEPS_EXPLICIT=1
         shift
         ;;
       --all-deps)
         DEP_TARGET=all
+        DEPS_EXPLICIT=1
         shift
         ;;
       -n|--dry-run)
@@ -183,7 +206,24 @@ parse_args() {
         ASSUME_YES=1
         shift
         ;;
+      -i|--interactive)
+        INTERACTIVE=yes
+        shift
+        ;;
+      --no-interactive|--non-interactive)
+        INTERACTIVE=no
+        shift
+        ;;
       --no-kde|--no-freedesktop|--no-app|--no-completions|--no-gui|--gui)
+        EXTRAS_EXPLICIT=1
+        case $1 in
+          --no-kde)         OPT_KDE=0 ;;
+          --no-freedesktop) OPT_FM=0 ;;
+          --no-app)         OPT_APP=0 ;;
+          --no-completions) OPT_COMPLETIONS=0 ;;
+          --gui)            OPT_GUI=1 ;;
+          --no-gui)         OPT_GUI=0 ;;
+        esac
         INSTALL_ARGS+=("$1")
         shift
         ;;
@@ -203,6 +243,316 @@ parse_args() {
         ;;
     esac
   done
+}
+
+# ---------------------------------------------------------------------------
+# Guided setup (interactive)
+# ---------------------------------------------------------------------------
+# Prompts read from /dev/tty, never stdin: when setup.sh is piped from curl,
+# stdin carries the script itself.
+can_prompt() {
+  { exec 9<>/dev/tty; } 2>/dev/null || return 1
+  { exec 9<&- 9>&-; } 2>/dev/null || :
+  return 0
+}
+
+tty_read() {
+  local _var=$1 _line=""
+  IFS= read -r _line <&9 || return 1
+  printf -v "$_var" '%s' "$_line"
+}
+
+tty_close() {
+  { exec 9<&- 9>&-; } 2>/dev/null || :
+}
+
+trim_var() {
+  local _v=${!1}
+  _v=${_v#"${_v%%[![:space:]]*}"}
+  _v=${_v%"${_v##*[![:space:]]}"}
+  printf -v "$1" '%s' "$_v"
+}
+
+wizard_eof() {
+  tty_close
+  die "setup cancelled: input ended; nothing was changed"
+}
+
+wizard_mark() {
+  if [ "$1" -eq 1 ]; then printf '[x]'; else printf '[ ]'; fi
+}
+
+# The guided setup runs automatically only when connected to a terminal, not
+# in a dry run, and when no option already answered one of its questions.
+# --interactive forces it; --yes or --no-interactive never runs it.
+wizard_wanted() {
+  case $INTERACTIVE in
+    yes) return 0 ;;
+    no)  return 1 ;;
+  esac
+  [ "$DRY" -eq 0 ] || return 1
+  [ "$ASSUME_YES" -eq 0 ] || return 1
+  if [ "$MODE_EXPLICIT" -ne 0 ] || [ "$DEPS_EXPLICIT" -ne 0 ] ||
+     [ "$EXTRAS_EXPLICIT" -ne 0 ]; then
+    return 1
+  fi
+  can_prompt
+}
+
+gui_available() {
+  [ -n "$LOCAL_SRC" ] && [ "$REF_EXPLICIT" -eq 0 ] || return 1
+  [ -f "$LOCAL_SRC/../egomat-gui/go.mod" ] || return 1
+  have go
+}
+
+wizard_location() {
+  local reply="" dir="" default="1" dir_default=""
+  if [ "$PREFIX_EXPLICIT" -eq 1 ]; then
+    default=3
+  elif [ "$MODE" = system ]; then
+    default=2
+  fi
+  if [ -n "$PREFIX_ARG" ]; then
+    dir_default=$PREFIX_ARG
+  elif [ -n "${HOME:-}" ]; then
+    dir_default="$HOME/opt/egomat"
+  else
+    dir_default="$PWD/egomat-install"
+  fi
+  while :; do
+    say ""
+    say "1/4  Install location"
+    say "  1) User    install under ~/.local for this account only; no sudo (recommended)"
+    say "  2) System  install under /usr/local for every user; needs sudo or doas"
+    say "  3) Custom  install under a directory you choose"
+    printf 'Choose [%s]: ' "$default"
+    tty_read reply || wizard_eof
+    trim_var reply
+    [ -n "$reply" ] || reply=$default
+    case $reply in
+      1|user|User)
+        MODE=user
+        PREFIX_ARG=""
+        PREFIX_EXPLICIT=0
+        return 0
+        ;;
+      2|system|System)
+        MODE=system
+        PREFIX_ARG=""
+        PREFIX_EXPLICIT=0
+        return 0
+        ;;
+      3|custom|Custom)
+        printf 'Prefix directory [%s]: ' "$dir_default"
+        tty_read dir || wizard_eof
+        trim_var dir
+        [ -n "$dir" ] || dir=$dir_default
+        if [ "$(printf '%s' "$dir" | LC_ALL=C tr -d '\000-\037\177')" != "$dir" ]; then
+          warn "the install path must not contain control characters"
+          continue
+        fi
+        MODE=user
+        PREFIX_ARG=$dir
+        PREFIX_EXPLICIT=1
+        return 0
+        ;;
+      *)
+        say "Enter 1, 2, or 3."
+        ;;
+    esac
+  done
+}
+
+wizard_dependencies() {
+  local reply="" default=1
+  case $DEP_TARGET in
+    none) default=3 ;;
+    all)  default=2 ;;
+  esac
+  while :; do
+    say ""
+    say "2/4  Image tools"
+    say "  Egomat needs an image reader such as ImageMagick (or FFmpeg) to open images."
+    say "  Optional tools such as cwebp, avifenc, and oxipng produce smaller"
+    say "  files or support extra formats; they are skipped when already present."
+    say "  1) Required only  install a missing image reader when none is present (recommended)"
+    say "  2) All tools      also install every missing optional format specialist"
+    say "  3) Skip packages  install nothing; an image reader must already exist"
+    printf 'Choose [%s]: ' "$default"
+    tty_read reply || wizard_eof
+    trim_var reply
+    [ -n "$reply" ] || reply=$default
+    case $reply in
+      1|required|Required)
+        DEP_TARGET=required
+        return 0
+        ;;
+      2|all|All)
+        DEP_TARGET=all
+        return 0
+        ;;
+      3|none|skip|Skip|None)
+        DEP_TARGET=none
+        return 0
+        ;;
+      *)
+        say "Enter 1, 2, or 3."
+        ;;
+    esac
+  done
+}
+
+wizard_integrations() {
+  local reply="" word gui_ok=0
+  if gui_available; then
+    gui_ok=1
+  else
+    OPT_GUI=0
+  fi
+  while :; do
+    say ""
+    say "3/4  Desktop integration"
+    say "  Choose the extras to install alongside the egomat command."
+    say "  Type numbers to toggle items, 'a' to select all, or press Enter to accept."
+    say ""
+    say "  $(wizard_mark "$OPT_KDE") 1) KDE/Dolphin service menu - right-click a file in Dolphin"
+    say "  $(wizard_mark "$OPT_FM") 2) Other file managers - Nautilus, Nemo, Thunar, and Caja actions"
+    say "  $(wizard_mark "$OPT_APP") 3) Application menu entry and icon - starts 'egomat gui'"
+    say "  $(wizard_mark "$OPT_COMPLETIONS") 4) Shell completions - Bash, Zsh, and Fish tab completion"
+    if [ "$gui_ok" -eq 1 ]; then
+      say "  $(wizard_mark "$OPT_GUI") 5) egomat-gui window and tray app - builds from ../egomat-gui with Go"
+    else
+      say "  [ ] 5) egomat-gui window and tray app - unavailable here (needs Go 1.23+ and ../egomat-gui)"
+    fi
+    printf 'Toggle (Enter to accept): '
+    tty_read reply || wizard_eof
+    trim_var reply
+    [ -n "$reply" ] || return 0
+    for word in $reply; do
+      case $word in
+        a|all|A|All)
+          OPT_KDE=1
+          OPT_FM=1
+          OPT_APP=1
+          OPT_COMPLETIONS=1
+          if [ "$gui_ok" -eq 1 ]; then OPT_GUI=1; fi
+          ;;
+        1) OPT_KDE=$((1 - OPT_KDE)) ;;
+        2) OPT_FM=$((1 - OPT_FM)) ;;
+        3) OPT_APP=$((1 - OPT_APP)) ;;
+        4) OPT_COMPLETIONS=$((1 - OPT_COMPLETIONS)) ;;
+        5)
+          if [ "$gui_ok" -eq 1 ]; then
+            OPT_GUI=$((1 - OPT_GUI))
+          else
+            warn "egomat-gui is unavailable in this run: it needs Go 1.23+ and a sibling ../egomat-gui checkout"
+          fi
+          ;;
+        *)
+          warn "ignoring '$word': enter numbers 1-5, 'a', or press Enter"
+          ;;
+      esac
+    done
+  done
+}
+
+wizard_location_label() {
+  if [ "$PREFIX_EXPLICIT" -eq 1 ]; then
+    printf '%s (custom prefix)' "$PREFIX_ARG"
+  elif [ "$MODE" = system ]; then
+    printf '/usr/local (system install; uses sudo or doas)'
+  else
+    printf '%s/.local (user install; no sudo)' "${HOME:-~}"
+  fi
+}
+
+wizard_dependencies_label() {
+  case $DEP_TARGET in
+    none) printf 'skip package installation' ;;
+    all)  printf 'all missing tools, including optional format specialists' ;;
+    *)    printf 'missing image reader only' ;;
+  esac
+}
+
+wizard_integrations_label() {
+  local out="" sep=""
+  if [ "$OPT_KDE" -eq 1 ]; then out+="${sep}KDE/Dolphin menu"; sep=", "; fi
+  if [ "$OPT_FM" -eq 1 ]; then out+="${sep}file-manager actions"; sep=", "; fi
+  if [ "$OPT_APP" -eq 1 ]; then out+="${sep}app entry and icon"; sep=", "; fi
+  if [ "$OPT_COMPLETIONS" -eq 1 ]; then out+="${sep}shell completions"; sep=", "; fi
+  if [ "$OPT_GUI" -eq 1 ]; then out+="${sep}egomat-gui app"; sep=", "; fi
+  [ -n "$out" ] || out="none"
+  printf '%s' "$out"
+}
+
+wizard_apply() {
+  INSTALL_ARGS=()
+  if [ "$PREFIX_EXPLICIT" -eq 1 ]; then
+    INSTALL_ARGS+=(--prefix "$PREFIX_ARG")
+  elif [ "$MODE" = system ]; then
+    INSTALL_ARGS+=(--system)
+  else
+    INSTALL_ARGS+=(--user)
+  fi
+  [ "$OPT_KDE" -eq 1 ] || INSTALL_ARGS+=(--no-kde)
+  [ "$OPT_FM" -eq 1 ] || INSTALL_ARGS+=(--no-freedesktop)
+  [ "$OPT_APP" -eq 1 ] || INSTALL_ARGS+=(--no-app)
+  [ "$OPT_COMPLETIONS" -eq 1 ] || INSTALL_ARGS+=(--no-completions)
+  if [ "$OPT_GUI" -eq 1 ]; then
+    INSTALL_ARGS+=(--gui)
+  fi
+  DEP_ARGS=()
+  if [ "$DEP_TARGET" = all ]; then
+    DEP_ARGS=(--all)
+  fi
+  # The review prompt already confirmed package installation; do not ask twice.
+  ASSUME_YES=1
+}
+
+wizard_review() {
+  local reply=""
+  while :; do
+    say ""
+    say "4/4  Review"
+    say "  Location     : $(wizard_location_label)"
+    say "  Image tools  : $(wizard_dependencies_label)"
+    say "  Integrations : $(wizard_integrations_label)"
+    say ""
+    say "  Existing configuration and presets are never overwritten."
+    printf 'Continue with these choices? [Y/n]: '
+    tty_read reply || wizard_eof
+    trim_var reply
+    case $reply in
+      ''|y|Y|yes|YES|Yes)
+        wizard_apply
+        return 0
+        ;;
+      n|N|no|NO|No)
+        tty_close
+        die "setup cancelled; nothing was changed"
+        ;;
+      *)
+        say "Please answer y (yes) or n (no)."
+        ;;
+    esac
+  done
+}
+
+run_wizard() {
+  if ! { exec 9<>/dev/tty; } 2>/dev/null; then
+    die "guided setup needs an interactive terminal; re-run with --yes or --no-interactive"
+  fi
+  say ""
+  say "Egomat guided setup"
+  say "  Egomat converts, resizes, and optimizes images from the command line,"
+  say "  file-manager menus, and the optional desktop app."
+  say "  Answer a few questions to choose what is installed. Press Enter to"
+  say "  accept the default shown in [brackets]."
+  wizard_location
+  wizard_dependencies
+  wizard_integrations
+  wizard_review
+  tty_close
 }
 
 # Find a checkout next to this file, if there is one. When the script is
@@ -433,7 +783,7 @@ confirm_packages() {
   if { exec 9<>/dev/tty; } 2>/dev/null; then
     printf 'Install these packages now? [y/N] ' >&9
     IFS= read -r reply <&9 || reply=""
-    exec 9<&- 9>&- 2>/dev/null || :
+    { exec 9<&- 9>&-; } 2>/dev/null || :
     case $reply in
       y|Y|yes|YES|Yes) return 0 ;;
     esac
@@ -557,6 +907,9 @@ main() {
   check_shell_version
   parse_args "$@"
   detect_local_source
+  if wizard_wanted; then
+    run_wizard
+  fi
   step "Checking prerequisites"
   check_prereqs
   resolve_paths

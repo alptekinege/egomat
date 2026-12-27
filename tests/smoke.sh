@@ -337,6 +337,30 @@ check "setup.sh installs idempotently into a private prefix" bash -c "
   \"\$st/prefix/bin/egomat\" version >/dev/null &&
   test -d \"\$st/home/.config/egomat/presets\" &&
   grep -q 'already exist' \"\$st/two.log\""
+check "setup.sh help describes the guided setup" bash -c \
+  "'$ROOT/setup.sh' --help | grep -q -- '--interactive'"
+if command -v script >/dev/null 2>&1; then
+  check "setup.sh guided setup cancels without changes" bash -c "
+    st='$TMP/setup-wiz-cancel'; mkdir -p \"\$st/home\";
+    printf '3\n%s\n3\n\nn\n' \"\$st/prefix\" |
+      script -qec \"env HOME='\$st/home' XDG_CONFIG_HOME='\$st/home/.config' '$ROOT/setup.sh' --interactive\" /dev/null >\"\$st/out.log\" 2>&1;
+    rc=\$?;
+    [ \"\$rc\" -ne 0 ] && [ ! -e \"\$st/prefix\" ] &&
+    ! test -e \"\$st/home/.config/egomat\" &&
+    grep -q 'setup cancelled' \"\$st/out.log\""
+  check "setup.sh guided setup applies its choices" bash -c "
+    st='$TMP/setup-wiz-run'; mkdir -p \"\$st/home\";
+    printf '3\n%s\n3\n1 2 4\n\n\n' \"\$st/prefix\" |
+      script -qec \"env HOME='\$st/home' XDG_CONFIG_HOME='\$st/home/.config' '$ROOT/setup.sh' --interactive\" /dev/null >\"\$st/out.log\" 2>&1 &&
+    \"\$st/prefix/bin/egomat\" version >/dev/null &&
+    test -f \"\$st/prefix/share/applications/egomat.desktop\" &&
+    ! test -e \"\$st/prefix/share/kio/servicemenus/egomat.desktop\" &&
+    ! test -e \"\$st/prefix/share/bash-completion/completions/egomat\" &&
+    grep -q 'Egomat guided setup' \"\$st/out.log\" &&
+    grep -q 'Review' \"\$st/out.log\""
+else
+  echo "skip: script(1) not available for guided setup tests" >&2
+fi
 check "installation docs describe curl setup" bash -c \
   "grep -q 'setup.sh' '$ROOT/docs/installation.md' && grep -q 'setup.sh' '$ROOT/README.md'"
 

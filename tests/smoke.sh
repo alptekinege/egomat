@@ -93,6 +93,7 @@ check "help resize" "$EGOMAT" help resize
 check "help info" "$EGOMAT" help info
 check "help formats" "$EGOMAT" help formats
 check "help doctor" "$EGOMAT" help doctor
+check "help preset" "$EGOMAT" help preset
 check "help assistant" "$EGOMAT" help assistant
 check "help gui" "$EGOMAT" help gui
 check "help menu" "$EGOMAT" help menu
@@ -109,6 +110,7 @@ check "info --help" "$EGOMAT" info --help
 check "formats --help" "$EGOMAT" formats --help
 check "doctor --help" "$EGOMAT" doctor --help
 check "doctor -h" "$EGOMAT" doctor -h
+check "preset --help" "$EGOMAT" preset --help
 check "assistant --help" "$EGOMAT" assistant --help
 check "gui --help" "$EGOMAT" gui --help
 check "menu --help" "$EGOMAT" menu --help
@@ -1237,6 +1239,83 @@ check "a shipped preset drives a real conversion" bash -c \
   "cp '$TMP/photo.png' '$cfgd/e.png' && env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --preset web '$cfgd/e.png' >/dev/null 2>&1 && test -s '$cfgd/e.webp'"
 check "a missing preset still exits 2 with the shipped examples present" bash -c \
   "env XDG_CONFIG_HOME='$cfgd/xdg' EGOMAT_CONFIG='$cfg' '$EGOMAT' convert --preset nosuch '$cfgd/c.png' >/dev/null 2>'$cfgd/p5.txt'; [ \$? -eq 2 ] && grep -q 'preset not found: nosuch' '$cfgd/p5.txt'"
+
+# --- preset list, show, create, edit, remove --------------------------------
+# The preset command manages the user files. Writes stay in the user
+# presets directory: a shipped example is copied there before it is
+# edited, create never overwrites, and remove never deletes the
+# installation copy. --preset NAME on convert/optimize/resize is unchanged.
+pcmd="$TMP/presetcmd"
+mkdir -p -- "$pcmd/xdg/egomat/presets" "$pcmd/empty"
+: >"$pcmd/empty-config"
+printf '#!/usr/bin/env bash\nprintf "format = webp\\nquality = 70\\n" >"$1"\n' >"$pcmd/editor"
+chmod +x "$pcmd/editor"
+printf '#!/usr/bin/env bash\nprintf "quality = abc\\n" >"$1"\n' >"$pcmd/bad-editor"
+chmod +x "$pcmd/bad-editor"
+shipped_web="$ROOT/share/presets/web"
+web_sum=$(cksum -- "$shipped_web")
+
+check "preset list includes the shipped examples" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset list | grep -q $'^web\\tshipped$'"
+check "preset with no subcommand lists" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset | grep -q $'^web\\tshipped$'"
+check "preset --quiet list prints names only" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' --quiet preset list | grep -qx web && ! env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' --quiet preset list | grep -q shipped"
+check "preset show prints the shipped web example" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset show web | grep -q '^format = webp$'"
+check "preset create writes a commented template" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset create mine >/dev/null && test -s '$pcmd/xdg/egomat/presets/mine' && grep -q 'egomat preset \"mine\"' '$pcmd/xdg/egomat/presets/mine'"
+check "a created template does not change convert defaults" bash -c \
+  "cp '$TMP/photo.png' '$pcmd/t.png' && plan=\$(env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' convert --dry-run -f webp --preset mine '$pcmd/t.png' 2>&1) && [[ \$plan == *'format webp'* && \$plan != *'quality '* ]]"
+check "preset create copies a shipped example instead of shadowing it" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset create web >/dev/null && grep -q '^format = webp$' '$pcmd/xdg/egomat/presets/web' && grep -q '^quality = 80$' '$pcmd/xdg/egomat/presets/web'"
+check "preset list marks a copied example as user" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset list | grep -q $'^web\\tuser$'"
+check "preset create refuses to overwrite an existing user file" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset create mine >/dev/null 2>'$pcmd/e1.txt'; [ \$? -eq 2 ] && grep -q 'preset already exists: mine' '$pcmd/e1.txt'"
+check "preset create rejects an invalid name" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset create '../evil' >/dev/null 2>'$pcmd/e2.txt'; [ \$? -eq 2 ] && grep -q 'invalid preset name' '$pcmd/e2.txt' && ! test -e '$pcmd/xdg/egomat/evil'"
+check "preset create does not write through a planted symlink" bash -c \
+  "printf 'keep-me\\n' >'$pcmd/target' && ln -s -- '$pcmd/target' '$pcmd/xdg/egomat/presets/trap' && env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset create trap >/dev/null 2>'$pcmd/e3.txt'; [ \$? -eq 2 ] && grep -q 'keep-me' '$pcmd/target' && [ -L '$pcmd/xdg/egomat/presets/trap' ]"
+check "preset edit writes through EDITOR and validates the file" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' VISUAL= EDITOR='$pcmd/editor' '$EGOMAT' preset edit mine >/dev/null && grep -q '^format = webp$' '$pcmd/xdg/egomat/presets/mine'"
+check "an edited preset drives convert" bash -c \
+  "cp '$TMP/photo.png' '$pcmd/m.png' && env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' convert --preset mine '$pcmd/m.png' >/dev/null 2>&1 && test -s '$pcmd/m.webp'"
+sharing_sum=$(cksum -- "$ROOT/share/presets/sharing")
+check "preset edit of a shipped example copies it first and leaves the install copy alone" bash -c \
+  "rm -f -- '$pcmd/xdg/egomat/presets/sharing' && env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' VISUAL= EDITOR='$pcmd/editor' '$EGOMAT' preset edit sharing >/dev/null && grep -q '^format = webp$' '$pcmd/xdg/egomat/presets/sharing' && [ \"\$(cksum -- '$ROOT/share/presets/sharing')\" = '$sharing_sum' ] && grep -q '^format = jpg$' '$ROOT/share/presets/sharing'"
+check "an invalid edit is kept and exits 2 with the line number" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' VISUAL= EDITOR='$pcmd/bad-editor' '$EGOMAT' preset edit mine >/dev/null 2>'$pcmd/e4.txt'; [ \$? -eq 2 ] && grep -q 'preset file $pcmd/xdg/egomat/presets/mine, line 1' '$pcmd/e4.txt' && grep -q 'quality = abc' '$pcmd/xdg/egomat/presets/mine'"
+check "preset edit refuses to write through a symlink" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' VISUAL= EDITOR='$pcmd/editor' '$EGOMAT' preset edit trap >/dev/null 2>'$pcmd/e5.txt'; [ \$? -eq 2 ] && grep -q 'symbolic link' '$pcmd/e5.txt' && grep -q 'keep-me' '$pcmd/target'"
+check "preset remove deletes a user file" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset remove mine >/dev/null && ! test -e '$pcmd/xdg/egomat/presets/mine'"
+check "preset remove cannot delete a shipped example" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset remove archive >/dev/null 2>'$pcmd/e6.txt'; [ \$? -eq 2 ] && grep -q 'shipped example presets cannot be removed: archive' '$pcmd/e6.txt' && test -f '$ROOT/share/presets/archive'"
+check "removing a user copy of web makes the shipped example available again" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset remove web >/dev/null && env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset show web | grep -q '^quality = 80$' && [ \"\$(cksum -- '$shipped_web')\" = '$web_sum' ]"
+check "preset remove of a symlink removes the link, not the target" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset remove trap >/dev/null && ! test -e '$pcmd/xdg/egomat/presets/trap' && ! test -L '$pcmd/xdg/egomat/presets/trap' && grep -q 'keep-me' '$pcmd/target'"
+check "preset show of a missing name exits 2" bash -c \
+  "env XDG_CONFIG_HOME='$pcmd/xdg' EGOMAT_CONFIG='$pcmd/empty-config' '$EGOMAT' preset show nosuch >/dev/null 2>'$pcmd/e7.txt'; [ \$? -eq 2 ] && grep -q 'preset not found: nosuch' '$pcmd/e7.txt'"
+check "help documents the preset command" bash -c \
+  "'$EGOMAT' help | grep -q 'preset' && '$EGOMAT' help preset | grep -q 'preset create' && '$EGOMAT' help preset | grep -q -- '--preset'"
+check "bash completion suggests preset" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat pre); COMP_CWORD=1
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *preset* ]]"
+check "bash completion suggests preset subcommands" bash -c "
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat preset ''); COMP_CWORD=2
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *create* ]]"
+check "bash completion completes preset names for show" bash -c "
+  export XDG_CONFIG_HOME='$pcmd/xdg'
+  source '$ROOT/share/completions/egomat.bash'
+  COMP_WORDS=(egomat preset show sh); COMP_CWORD=3
+  _egomat_complete
+  [[ \" \${COMPREPLY[*]} \" == *sharing* ]]"
 
 # --- final batch summary -----------------------------------------------------
 # The closing summary lists every written output path and the

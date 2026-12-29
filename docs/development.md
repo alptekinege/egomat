@@ -19,7 +19,7 @@ JPEG optimization are skipped when their backends are unavailable.
 
 ```text
 bin/egomat              CLI entry point
-lib/egomat-common.sh    logging, path utilities, and accounting
+lib/egomat-common.sh    logging, path utilities, accounting, presets
 lib/egomat-tools.sh     backend discovery and image helpers
 lib/egomat-ui.sh        dialog helpers
 lib/egomat-convert.sh   conversion and resize engine

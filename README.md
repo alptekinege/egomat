@@ -58,7 +58,9 @@ installed and falls back to the built-in assistant dialog otherwise.
   precedence is fixed — command-line flags override the preset, which
   overrides the configuration file, which overrides the built-in defaults.
   Example presets (`web`, `sharing`, `archive`, `lossless`) ship with egomat
-  and are never applied without `--preset`.
+  and are never applied without `--preset`. `egomat preset list`, `show`,
+  `create`, `edit`, and `remove` manage the user files; creating or editing
+  a shipped name copies the example into the user directory first.
 - **Dependency helper**: `egomat deps check` reports which readers, encoders,
   and optimizers are installed (with `--json` for scripts), while
   `egomat deps install` and `egomat deps download` turn missing tools into
@@ -113,6 +115,8 @@ egomat formats --from jpg --to avif   # check one exact conversion
 egomat doctor                 # check the setup, with suggested fixes
 egomat deps check             # check or install the image-tool dependencies
 egomat deps install --all     # install missing packages (asks first)
+egomat preset list            # user presets and shipped examples
+egomat convert --preset web -- photo.jpg
 ```
 
 For a system install, the GUI build, updating, and uninstalling, see
@@ -126,7 +130,7 @@ For a system install, the GUI build, updating, and uninstalling, see
 | Guide | What it covers |
 | --- | --- |
 | [Installation](docs/installation.md) | Prerequisites, user/system installs, `--gui`, updating, uninstalling. |
-| [Usage](docs/usage.md) | `convert`, `optimize`, `resize`, `info`, folders, file lists, JSON output, exit codes. |
+| [Usage](docs/usage.md) | `convert`, `optimize`, `resize`, `info`, named presets, folders, file lists, JSON output, exit codes. |
 | [Optimization](docs/optimization.md) | How it decides to keep a result and what each level does. |
 | [Desktop and GUI](docs/desktop-and-gui.md) | File-manager actions and the optional tray app. |
 | [Dependencies](docs/dependencies.md) | Which encoder/optimizer tools do what. |

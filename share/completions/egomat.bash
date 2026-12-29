@@ -7,22 +7,42 @@
 #
 #   source /path/to/egomat/share/completions/egomat.bash
 
-# Preset names matching the prefix $1: the plain file names in
-# ~/.config/egomat/presets (or under XDG_CONFIG_HOME), one file per preset.
+# Preset names matching the prefix $1: user files in
+# ~/.config/egomat/presets (or under XDG_CONFIG_HOME), plus the shipped
+# examples from the standard install locations when no user file of
+# that name exists.
 _egomat_preset_names() {
-  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets" p
-  for p in "$dir"/*; do
-    [ -f "$p" ] || continue
-    p=${p##*/}
-    case $p in
-      "$1"*) printf '%s\n' "$p" ;;
-    esac
-  done
+  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets" p name
+  local shipped
+  {
+    for p in "$dir"/*; do
+      [ -f "$p" ] || continue
+      name=${p##*/}
+      case $name in
+        "$1"*) printf '%s\n' "$name" ;;
+      esac
+    done
+    for shipped in \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/egomat/share/presets" \
+      "$HOME/.local/lib/egomat/share/presets" \
+      /usr/local/lib/egomat/share/presets \
+      /usr/lib/egomat/share/presets; do
+      [ -d "$shipped" ] || continue
+      for p in "$shipped"/*; do
+        [ -f "$p" ] || continue
+        name=${p##*/}
+        [ -f "$dir/$name" ] && continue
+        case $name in
+          "$1"*) printf '%s\n' "$name" ;;
+        esac
+      done
+    done
+  } | LC_ALL=C sort -u
 }
 
 _egomat_complete() {
   local cur prev cmd cmd_i word i want f
-  local commands="convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion"
+  local commands="convert optimize resize info formats doctor deps preset assistant gui menu install uninstall version help completion"
   local formats="png jpg jpeg webp avif gif bmp tiff tif ico pdf"
   local levels="light lossless fast balanced normal default mid aggressive max maximum strong heavy"
   local conflicts="rename skip overwrite ask"
@@ -165,6 +185,16 @@ _egomat_complete() {
           COMPREPLY=( $(compgen -W "$depnames" -- "$cur") ) ;;
       esac
       return 0 ;;
+    preset)
+      if [ ${#pos[@]} -eq 0 ]; then
+        COMPREPLY=( $(compgen -W "list show create edit remove" -- "$cur") )
+        return 0
+      fi
+      case ${pos[0]} in
+        show|cat|create|new|edit|remove|rm|delete)
+          mapfile -t COMPREPLY < <(_egomat_preset_names "$cur") ;;
+      esac
+      return 0 ;;
     menu)
       if [ ${#pos[@]} -eq 0 ]; then
         COMPREPLY=( $(compgen -W "convert optimize resize info" -- "$cur") )
@@ -179,7 +209,7 @@ _egomat_complete() {
     resize)
       # The first positional word is the geometry; files follow it.
       [ ${#pos[@]} -lt 1 ] && return 0 ;;
-    formats|doctor|version|install|uninstall)
+    formats|doctor|version|install|uninstall|preset)
       return 0 ;;
   esac
 

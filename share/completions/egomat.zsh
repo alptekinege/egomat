@@ -21,6 +21,7 @@ _egomat() {
     'formats:list installed image tools and target formats'
     'doctor:check this machine and suggest fixes'
     'deps:check, install, or download image dependencies'
+    'preset:list, show, create, edit, or remove named presets'
     'assistant:interactive wizard for file-manager use'
     'gui:open the graphical companion or assistant dialog'
     'menu:entry point used by the desktop actions'
@@ -62,9 +63,16 @@ _egomat() {
     -o|--outdir|--output-dir|--prefix) _files -/; return ;;
     --files-from|--files-from0|--config) _files; return ;;
     --preset)
-      # One file per preset in the presets directory.
+      # User files first; shipped examples fill in names the user has not copied.
       for p in "${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets"/*(N.); do
         preset_names+=("${p:t}")
+      done
+      for p in \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/egomat/share/presets"/*(N.) \
+        "$HOME/.local/lib/egomat/share/presets"/*(N.) \
+        /usr/local/lib/egomat/share/presets/*(N.) \
+        /usr/lib/egomat/share/presets/*(N.); do
+        [[ " ${preset_names[*]} " == *" ${p:t} "* ]] || preset_names+=("${p:t}")
       done
       _values 'preset' $preset_names
       return ;;
@@ -146,6 +154,23 @@ _egomat() {
           jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send
       fi
       ;;
+    preset)
+      if (( ! ${#pos} )); then
+        _values 'command' list show create edit remove
+      elif [[ ${pos[1]} == (show|cat|create|new|edit|remove|rm|delete) ]]; then
+        for p in "${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets"/*(N.); do
+          preset_names+=("${p:t}")
+        done
+        for p in \
+          "${XDG_DATA_HOME:-$HOME/.local/share}/egomat/share/presets"/*(N.) \
+          "$HOME/.local/lib/egomat/share/presets"/*(N.) \
+          /usr/local/lib/egomat/share/presets/*(N.) \
+          /usr/lib/egomat/share/presets/*(N.); do
+          [[ " ${preset_names[*]} " == *" ${p:t} "* ]] || preset_names+=("${p:t}")
+        done
+        _values 'preset' $preset_names
+      fi
+      ;;
     menu)
       if (( ! ${#pos} )); then
         _values 'action' convert optimize resize info
@@ -163,7 +188,7 @@ _egomat() {
       # The first positional word is the geometry; files follow it.
       (( ${#pos} )) && _files
       ;;
-    formats|doctor|version|install|uninstall) ;;
+    formats|doctor|version|install|uninstall|preset) ;;
     *)
       _files
       ;;

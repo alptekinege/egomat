@@ -20,6 +20,9 @@ egomat doctor
 egomat deps check
 egomat deps install --dry-run --all
 egomat deps download --all --to ./packages
+egomat preset list
+egomat preset show web
+egomat convert --preset web -- photo.jpg
 egomat assistant
 egomat gui
 ```
@@ -308,6 +311,45 @@ like the configuration file: nothing in them is evaluated, so a value
 cannot execute anything. `--dry-run` shows what a preset does without
 writing anything.
 
+### Managing presets
+
+`egomat preset` lists, shows, creates, edits, and removes the user files.
+`--preset NAME` on `convert`, `optimize`, and `resize` is unchanged.
+
+```console
+$ egomat preset list
+archive         shipped
+lossless        shipped
+sharing         shipped
+web             shipped
+$ egomat preset show web
+$ egomat preset create mine
+$ egomat preset edit mine
+$ egomat convert --preset mine -- photo.jpg
+$ egomat preset remove mine
+```
+
+`list` prints one `NAME origin` line per preset (`user` or `shipped`);
+`--quiet` prints names only. A user file of the same name hides the
+shipped example. `show NAME` prints the file `--preset NAME` would read.
+
+`create NAME` writes a commented template. When `NAME` is a shipped
+example and no user file exists, `create` copies that example instead, so
+it can be edited without changing the installation. An existing user file
+is never overwritten, and a write never follows a symbolic link at the
+destination.
+
+`edit NAME` opens the user file in `$VISUAL` or `$EDITOR` (or `vi`). A
+shipped example is copied into the user presets directory first. After
+the editor exits, the file is validated the same way `--preset` validates
+it; an invalid file is left in place so the edit is not lost, and the
+command exits 2 with the file and line number.
+
+`remove NAME` deletes the user file only. A shipped example cannot be
+removed. Removing a user copy of an example makes the shipped file
+available again. A symbolic link at the user path is removed as a link
+and is never followed.
+
 ### Shipped example presets
 
 Four example presets come with egomat and are found by name even when the
@@ -328,9 +370,9 @@ would convert: photo.jpg -> photo.webp (format webp, quality 80; ...)
 The examples live in the installation's `share/presets/` directory and are
 only ever read when a command names one with `--preset`, so installing them
 changes no default. A preset file of the same name in your own presets
-directory wins: copy an example there (`cp ~/.local/lib/egomat/share/presets/web
-~/.config/egomat/presets/web`) and edit it freely — an egomat update never
-overwrites your copy.
+directory wins: `egomat preset create web` or `egomat preset edit web`
+copies the example there, and you can edit the copy freely — an egomat
+update never overwrites your copy.
 
 ## Exit codes
 

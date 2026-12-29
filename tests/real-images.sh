@@ -191,6 +191,22 @@ check "the shipped web preset drives a real conversion" bash -c \
 check "shipped-preset output is a readable WebP" \
   image_info "$(output_for "${work_images[0]}" "$TMP/converted/shipped" webp)"
 
+# The preset command copies a shipped example into the user directory,
+# and a real conversion driven by that copy stays readable.
+mkdir -p -- "$TMP/converted/presetcmd" "$TMP/config/xdg-cmd/egomat/presets"
+check "preset create copies the shipped web example" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg-cmd' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' preset create web >/dev/null &&
+   grep -q '^format = webp$' '$TMP/config/xdg-cmd/egomat/presets/web'"
+check "a created user preset drives a real conversion" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg-cmd' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' convert --preset web -o '$TMP/converted/presetcmd' -- '${work_images[0]}'"
+check "preset-command output is a readable WebP" \
+  image_info "$(output_for "${work_images[0]}" "$TMP/converted/presetcmd" webp)"
+check "preset list names the created user copy" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg-cmd' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' preset list | grep -q 'web'"
+check "preset remove drops the user copy" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg-cmd' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' preset remove web >/dev/null &&
+   ! test -e '$TMP/config/xdg-cmd/egomat/presets/web'"
+
 # --verbose names the backend that handled a real conversion.
 mkdir -p -- "$TMP/converted/verbose"
 check "verbose conversion names the backend for a real photo" bash -c \

@@ -150,6 +150,7 @@ case $cmd in
   formats|format) cmd_formats "$@" ;;
   doctor)        cmd_doctor "$@" ;;
   deps|dependencies) cmd_deps "$@" ;;
+  preset|presets) cmd_preset "$@" ;;
   assistant)     cmd_assistant "$@" ;;
   gui)           cmd_gui "$@" ;;
   menu)        cmd_menu "$@" ;;

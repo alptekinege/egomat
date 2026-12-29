@@ -15,6 +15,7 @@ Usage:
   $EGOMAT_NAME formats [--from FMT --to FMT]
   $EGOMAT_NAME doctor
   $EGOMAT_NAME deps [check|install|download] [options]
+  $EGOMAT_NAME preset [list|show|create|edit|remove] [NAME]
   $EGOMAT_NAME assistant [FILE...]
   $EGOMAT_NAME gui [FILE...]
   $EGOMAT_NAME menu ACTION [PARAM] FILE...
@@ -151,7 +152,9 @@ Configuration:
 
   Nothing applies without --preset, so installing them changes no
   default. A preset file of the same name in the user's presets
-  directory wins, so an example can be copied there and edited.
+  directory wins. Manage presets with "$EGOMAT_NAME preset":
+  list, show, create, edit, and remove. "create web" or "edit web"
+  copies a shipped example into the user presets directory first.
 
 Batches of more than one file prefix each per-file message with its
 position, "[3/12]", and draw a one-line progress display with the file
@@ -184,6 +187,8 @@ Examples:
   $EGOMAT_NAME info --recursive photos/
   $EGOMAT_NAME doctor
   $EGOMAT_NAME deps check
+  $EGOMAT_NAME preset list
+  $EGOMAT_NAME convert --preset web -- photo.jpg
 
 Conversion needs ImageMagick, ffmpeg, cwebp/avifenc or img2pdf.
 Optimization needs any of oxipng, optipng, pngquant, jpegoptim, gifsicle,
@@ -883,6 +888,73 @@ Examples:
 EOF
 }
 
+usage_preset() {
+  cat <<EOF
+$EGOMAT_NAME preset — list, show, create, edit, and remove named presets.
+
+Usage:
+  $EGOMAT_NAME preset [list]
+  $EGOMAT_NAME preset show NAME
+  $EGOMAT_NAME preset create NAME
+  $EGOMAT_NAME preset edit NAME
+  $EGOMAT_NAME preset remove NAME
+
+Commands:
+  list      list user presets and shipped examples (the default)
+            ("ls" is an alias)
+  show      print one preset file
+            ("cat" is an alias)
+  create    write a new user preset
+            ("new" is an alias)
+  edit      open a user preset in \$VISUAL or \$EDITOR (or vi)
+  remove    delete a user preset
+            ("rm" and "delete" are aliases)
+
+A preset is a "key = value" file in ~/.config/egomat/presets/NAME
+(or under XDG_CONFIG_HOME), taking the same keys as the configuration
+file. convert, optimize, and resize apply one with --preset NAME.
+Precedence stays flags > preset > configuration file > built-in
+defaults.
+
+Behaviour:
+  list prints one "NAME origin" line per preset, with origin "user"
+  or "shipped". --quiet prints names only. A user file of the same
+  name hides the shipped example.
+
+  show prints the file --preset NAME would read: the user file when
+  it exists, otherwise the shipped example.
+
+  create writes a commented template. When NAME is a shipped example
+  and no user file exists, create copies that example instead, so it
+  can be edited without changing the installation. An existing user
+  file is never overwritten.
+
+  edit opens the user file. A shipped example is copied into the
+  user presets directory first; the installation copy is never
+  written. After the editor exits, the file is validated the same
+  way --preset validates it; an invalid file is left in place and
+  the command exits 2 with the file and line number.
+
+  remove deletes the user file only. A shipped example cannot be
+  removed; removing a user copy of one makes the example available
+  again. A symbolic link at the user path is removed as a link and
+  is never followed.
+
+  A preset name is a plain file name: letters, digits, ".", "_",
+  and "-". Writes never follow a symbolic link at the destination.
+
+Examples:
+  $EGOMAT_NAME preset list
+  $EGOMAT_NAME preset show web
+  $EGOMAT_NAME preset create web
+  $EGOMAT_NAME preset create mine
+  $EGOMAT_NAME preset edit mine
+  $EGOMAT_NAME convert --preset mine -- photo.jpg
+  $EGOMAT_NAME preset remove mine
+  $EGOMAT_NAME help preset
+EOF
+}
+
 usage_help() {
   cat <<EOF
 $EGOMAT_NAME help — show help for Egomat or for one command.
@@ -893,8 +965,8 @@ Usage:
   $EGOMAT_NAME COMMAND -h
 
 COMMAND is one of:
-  convert  optimize  resize  info  formats  doctor  deps  assistant  gui
-  menu  install  uninstall  completion  version  help
+  convert  optimize  resize  info  formats  doctor  deps  preset
+  assistant  gui  menu  install  uninstall  completion  version  help
 
 With no COMMAND, the general help is shown. With a COMMAND, that
 command's options and examples are shown. Both forms exit 0; an
@@ -919,6 +991,7 @@ show_usage_for() {
     formats|format) usage_formats ;;
     doctor) usage_doctor ;;
     deps|dependencies) usage_deps ;;
+    preset|presets) usage_preset ;;
     assistant) usage_assistant ;;
     gui) usage_gui ;;
     menu) usage_menu ;;

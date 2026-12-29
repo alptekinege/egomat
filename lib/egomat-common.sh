@@ -844,12 +844,33 @@ egomat_config_path() {
 # has no preset file of that name. They are only ever read when --preset
 # names one, so installing them changes no default, and a user file of
 # the same name always wins.
+#
+# "egomat preset list|show|create|edit|remove" manages the user files.
+# Writes stay inside the user presets directory: a shipped example is
+# copied there before it is edited, and remove never touches the
+# installation copy.
 # ---------------------------------------------------------------------------
 EGOMAT_PRESET=""
 
 # Print the directory named presets are read from.
 egomat_preset_dir() {
   printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/egomat/presets"
+}
+
+# Print the directory of shipped example presets, or nothing when this
+# installation has none.
+egomat_preset_shipped_dir() {
+  if [ -n "${EGOMAT_ROOT:-}" ] && [ -d "$EGOMAT_ROOT/share/presets" ]; then
+    printf '%s\n' "$EGOMAT_ROOT/share/presets"
+  fi
+}
+
+# True when $1 is a plain preset file name.
+egomat_preset_name_ok() {
+  case ${1-} in
+    ''|.|..|*[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  return 0
 }
 
 # Fill EGOMAT_PRESET with the name given to --preset in the arguments,
@@ -896,13 +917,33 @@ args_preset_scan() {
 # name can never reach outside the presets directory.
 egomat_preset_file_to() {
   local _var=$1 _name=$2 _dir
-  case $_name in
-    ''|.|..|*[!A-Za-z0-9._-]*)
-      die_usage "invalid preset name '$_name': a preset name uses only letters, digits, '.', '_' and '-'"
-      ;;
-  esac
+  egomat_preset_name_ok "$_name" ||
+    die_usage "invalid preset name '$_name': a preset name uses only letters, digits, '.', '_' and '-'"
   _dir=$(egomat_preset_dir)
   printf -v "$_var" '%s/%s' "$_dir" "$_name"
+}
+
+# Assign the readable preset file of the name $2 to the variable $1.
+# The user file wins; otherwise the shipped example of that name is used.
+# Dies when the name is invalid or no readable file exists.
+egomat_preset_resolve_to() {
+  local _var=$1 _name=$2 _user _shipped=""
+  egomat_preset_file_to _user "$_name"
+  if [ -f "$_user" ]; then
+    [ -r "$_user" ] || die_usage "cannot read preset: $_user"
+    printf -v "$_var" '%s' "$_user"
+    return 0
+  fi
+  _shipped=$(egomat_preset_shipped_dir)
+  if [ -n "$_shipped" ] && [ -f "$_shipped/$_name" ]; then
+    [ -r "$_shipped/$_name" ] || die_usage "cannot read preset: $_shipped/$_name"
+    printf -v "$_var" '%s' "$_shipped/$_name"
+    return 0
+  fi
+  if [ -n "$_shipped" ]; then
+    die_usage "preset not found: $_name (expected a file at $_user; the shipped example presets live in $_shipped)"
+  fi
+  die_usage "preset not found: $_name (expected a file at $_user)"
 }
 
 # Accept the usual spellings of a boolean; print 1 or 0.
@@ -1063,27 +1104,259 @@ egomat_load_config() {
   # replaces the configuration file's value, and the next explicit flag
   # replaces it again.
   if [ -n "${EGOMAT_PRESET:-}" ]; then
-    egomat_preset_file_to pfile "$EGOMAT_PRESET"
-    if [ ! -f "$pfile" ]; then
-      # Not in the user's presets directory: fall back to the example
-      # presets shipped in the installation. The name is validated to a
-      # plain file name, so it can never reach outside either directory.
-      efile=""
-      if [ -n "${EGOMAT_ROOT:-}" ]; then
-        efile=$EGOMAT_ROOT/share/presets/$EGOMAT_PRESET
-      fi
-      if [ -n "$efile" ] && [ -f "$efile" ]; then
-        pfile=$efile
-      else
-        if [ -n "${EGOMAT_ROOT:-}" ] && [ -d "$EGOMAT_ROOT/share/presets" ]; then
-          die_usage "preset not found: $EGOMAT_PRESET (expected a file at $pfile; the shipped example presets live in $EGOMAT_ROOT/share/presets)"
-        fi
-        die_usage "preset not found: $EGOMAT_PRESET (expected a file at $pfile)"
-      fi
-    fi
-    [ -r "$pfile" ] || die_usage "cannot read preset: $pfile"
+    egomat_preset_resolve_to pfile "$EGOMAT_PRESET"
     egomat_read_settings_file "$pfile" "preset file"
   fi
+}
+
+# Create the user presets directory when it is missing. A path that
+# exists and is not a directory is refused so a write cannot land on a
+# file or follow a surprise.
+egomat_preset_ensure_dir() {
+  local dir
+  dir=$(egomat_preset_dir)
+  if [ -e "$dir" ] || [ -L "$dir" ]; then
+    [ -d "$dir" ] || die "presets path is not a directory: $dir"
+    return 0
+  fi
+  mkdir -p -- "$dir" || die "cannot create presets directory: $dir"
+}
+
+# Write $2 to the new user preset file $1. The destination is claimed
+# first so an existing file or a planted symlink is never overwritten
+# or followed.
+egomat_preset_write_new() {
+  local dest=$1 src=$2
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    die_usage "preset already exists: ${dest##*/}"
+  fi
+  claim_path "$dest" || die_usage "preset already exists: ${dest##*/}"
+  if [ -n "$src" ]; then
+    if ! cat -- "$src" >"$dest"; then
+      rm -f -- "$dest"
+      die "cannot write preset: $dest"
+    fi
+  else
+    if ! cat >"$dest" <<EOF
+# egomat preset "${dest##*/}"
+#
+# Apply with:
+#   egomat convert --preset ${dest##*/} FILE...
+#   egomat optimize --preset ${dest##*/} FILE...
+#   egomat resize GEOMETRY --preset ${dest##*/} FILE...
+#
+# Uncomment and edit the keys this preset should set. A key left out
+# keeps the configuration-file or built-in default. Known settings:
+# format, quality, level, output-dir, on-conflict, backup,
+# keep-metadata, jobs, progress.
+#
+# format = webp
+# quality = 82
+# level = balanced
+# output-dir = ~/web
+# on-conflict = rename
+# backup = no
+# keep-metadata = no
+# jobs = 1
+# progress = auto
+EOF
+    then
+      rm -f -- "$dest"
+      die "cannot write preset: $dest"
+    fi
+  fi
+}
+
+# Print every known preset name, one per line, user files first in the
+# sense that a user file of a shipped name is listed once. Names that
+# fail the preset-name rule are skipped.
+egomat_preset_each_name() {
+  local dir shipped p name
+  dir=$(egomat_preset_dir)
+  shipped=$(egomat_preset_shipped_dir)
+  {
+    if [ -d "$dir" ]; then
+      for p in "$dir"/*; do
+        [ -f "$p" ] || continue
+        name=${p##*/}
+        egomat_preset_name_ok "$name" || continue
+        printf '%s\n' "$name"
+      done
+    fi
+    if [ -n "$shipped" ]; then
+      for p in "$shipped"/*; do
+        [ -f "$p" ] || continue
+        name=${p##*/}
+        egomat_preset_name_ok "$name" || continue
+        printf '%s\n' "$name"
+      done
+    fi
+  } | LC_ALL=C sort -u
+}
+
+# Run $VISUAL or $EDITOR (or vi) on the file $1. The editor value is
+# split on whitespace without eval or globbing.
+egomat_preset_run_editor() {
+  local file=$1 editor
+  local -a cmd=()
+  editor=${VISUAL:-${EDITOR:-}}
+  if [ -z "$editor" ]; then
+    if [ ! -t 0 ] && [ ! -t 1 ]; then
+      die_usage "preset edit needs a terminal, or set EDITOR or VISUAL"
+    fi
+    have vi || die "no editor found (set EDITOR or VISUAL)"
+    editor=vi
+  fi
+  set -f
+  # Word-split the editor command; globbing is off so a name cannot expand.
+  # shellcheck disable=SC2206
+  cmd=($editor)
+  set +f
+  [ ${#cmd[@]} -gt 0 ] || die_usage "EDITOR/VISUAL is empty"
+  "${cmd[@]}" "$file"
+}
+
+# ---------------------------------------------------------------------------
+# preset — list, show, create, edit, and remove named presets
+# ---------------------------------------------------------------------------
+_preset_need_name() {
+  local verb=$1 name=${2-}
+  [ -n "$name" ] || die_usage "preset $verb: missing preset name"
+  [ $# -le 2 ] || die_usage "preset $verb: unexpected argument: $3"
+  egomat_preset_name_ok "$name" ||
+    die_usage "invalid preset name '$name': a preset name uses only letters, digits, '.', '_' and '-'"
+}
+
+_preset_cmd_list() {
+  [ $# -eq 0 ] || die_usage "preset list: unexpected argument: $1"
+  local name dir origin
+  dir=$(egomat_preset_dir)
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    if [ -f "$dir/$name" ]; then
+      origin=user
+    else
+      origin=shipped
+    fi
+    if [ "$EGOMAT_LOG_LEVEL" = quiet ]; then
+      printf '%s\n' "$name"
+    else
+      printf '%s\t%s\n' "$name" "$origin"
+    fi
+  done < <(egomat_preset_each_name)
+}
+
+_preset_cmd_show() {
+  local name=${1-} file
+  _preset_need_name show "$@"
+  egomat_preset_resolve_to file "$name"
+  cat -- "$file"
+}
+
+_preset_cmd_create() {
+  local name=${1-} dest shipped src=""
+  _preset_need_name create "$@"
+  egomat_preset_file_to dest "$name"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    die_usage "preset already exists: $name"
+  fi
+  shipped=$(egomat_preset_shipped_dir)
+  if [ -n "$shipped" ] && [ -f "$shipped/$name" ]; then
+    src=$shipped/$name
+  fi
+  egomat_preset_ensure_dir
+  egomat_preset_write_new "$dest" "$src"
+  # A copied example is already valid; a template is comments only.
+  # Re-read so a damaged shipped file cannot land as a silent preset.
+  egomat_read_settings_file "$dest" "preset file"
+  if [ -n "$src" ]; then
+    log_info "copied shipped preset $name to $dest"
+  else
+    log_info "created preset $name at $dest"
+    log_info "edit it with: $EGOMAT_NAME preset edit $name"
+  fi
+}
+
+_preset_cmd_edit() {
+  local name=${1-} dest shipped src=""
+  _preset_need_name edit "$@"
+  egomat_preset_file_to dest "$name"
+  if [ -L "$dest" ]; then
+    die_usage "preset is a symbolic link; refusing to edit through it: $dest"
+  fi
+  if [ -e "$dest" ] && [ ! -f "$dest" ]; then
+    die_usage "preset is not a regular file: $dest"
+  fi
+  if [ ! -f "$dest" ]; then
+    shipped=$(egomat_preset_shipped_dir)
+    if [ -n "$shipped" ] && [ -f "$shipped/$name" ]; then
+      src=$shipped/$name
+    else
+      if [ -n "$shipped" ]; then
+        die_usage "preset not found: $name (expected a file at $dest; the shipped example presets live in $shipped)"
+      fi
+      die_usage "preset not found: $name (expected a file at $dest)"
+    fi
+    egomat_preset_ensure_dir
+    egomat_preset_write_new "$dest" "$src"
+    log_info "copied shipped preset $name to $dest"
+  fi
+  [ -r "$dest" ] && [ -w "$dest" ] || die "cannot edit preset: $dest"
+  if ! egomat_preset_run_editor "$dest"; then
+    die "preset edit failed: $name"
+  fi
+  [ -f "$dest" ] && [ -r "$dest" ] || die "preset file disappeared after editing: $dest"
+  egomat_read_settings_file "$dest" "preset file"
+  log_info "saved preset $name"
+}
+
+_preset_cmd_remove() {
+  local name=${1-} dest shipped
+  _preset_need_name remove "$@"
+  egomat_preset_file_to dest "$name"
+  if [ -d "$dest" ] && [ ! -L "$dest" ]; then
+    die_usage "preset is a directory: $dest"
+  fi
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    rm -f -- "$dest" || die "cannot remove preset: $dest"
+    log_info "removed preset $name"
+    shipped=$(egomat_preset_shipped_dir)
+    if [ -n "$shipped" ] && [ -f "$shipped/$name" ]; then
+      log_info "the shipped example $name is available again"
+    fi
+    return 0
+  fi
+  shipped=$(egomat_preset_shipped_dir)
+  if [ -n "$shipped" ] && [ -f "$shipped/$name" ]; then
+    die_usage "shipped example presets cannot be removed: $name (copy it with '$EGOMAT_NAME preset create $name' to keep a user file)"
+  fi
+  die_usage "preset not found: $name"
+}
+
+cmd_preset() {
+  if args_have_help_flag "$@"; then
+    usage_preset
+    return 0
+  fi
+  local verb=list
+  if [ $# -gt 0 ]; then
+    case $1 in
+      list|ls) verb=list; shift ;;
+      show|cat) verb=show; shift ;;
+      create|new) verb=create; shift ;;
+      edit) verb=edit; shift ;;
+      remove|rm|delete) verb=remove; shift ;;
+      --*) die_usage "preset: unknown option: $1" ;;
+      *) die_usage "preset: unknown subcommand: $1 (use list, show, create, edit, or remove)" ;;
+    esac
+  fi
+  case $verb in
+    list)   _preset_cmd_list "$@" ;;
+    show)   _preset_cmd_show "$@" ;;
+    create) _preset_cmd_create "$@" ;;
+    edit)   _preset_cmd_edit "$@" ;;
+    remove) _preset_cmd_remove "$@" ;;
+  esac
 }
 
 # ---------------------------------------------------------------------------

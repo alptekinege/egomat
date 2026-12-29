@@ -18,7 +18,7 @@ function __egomat_positionals
         end
         if test $seen -eq 0
             switch $t
-                case convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion
+                case convert optimize resize info formats doctor deps preset assistant gui menu install uninstall version help completion
                     set seen 1
             end
             continue
@@ -38,17 +38,41 @@ function __egomat_positionals
     end
 end
 
-# Preset names for --preset: the file names in the presets directory
-# (~/.config/egomat/presets, or under XDG_CONFIG_HOME), one file per preset.
+# Preset names for --preset and "egomat preset": user files in
+# ~/.config/egomat/presets (or under XDG_CONFIG_HOME), plus shipped
+# examples from the standard install locations when no user file of
+# that name exists.
 function __fish_egomat_presets
     set -l dir "$HOME/.config/egomat/presets"
     if set -q XDG_CONFIG_HOME
         set dir "$XDG_CONFIG_HOME/egomat/presets"
     end
+    set -l names
     for p in $dir/*
         if test -f "$p"
-            basename -- "$p"
+            set names $names (basename -- "$p")
         end
+    end
+    set -l shipped
+    if set -q XDG_DATA_HOME
+        set shipped $shipped "$XDG_DATA_HOME/egomat/share/presets"
+    else
+        set shipped $shipped "$HOME/.local/share/egomat/share/presets"
+    end
+    set shipped $shipped "$HOME/.local/lib/egomat/share/presets"
+    set shipped $shipped /usr/local/lib/egomat/share/presets
+    set shipped $shipped /usr/lib/egomat/share/presets
+    for d in $shipped
+        test -d "$d"; or continue
+        for p in $d/*
+            if test -f "$p"
+                set -l name (basename -- "$p")
+                contains -- "$name" $names; or set names $names $name
+            end
+        end
+    end
+    for name in $names
+        echo $name
     end
 end
 
@@ -72,6 +96,7 @@ complete -c egomat -n __fish_use_subcommand -a info -d 'show image properties'
 complete -c egomat -n __fish_use_subcommand -a formats -d 'list installed image tools and target formats'
 complete -c egomat -n __fish_use_subcommand -a doctor -d 'check this machine and suggest fixes'
 complete -c egomat -n __fish_use_subcommand -a deps -d 'check, install, or download image dependencies'
+complete -c egomat -n __fish_use_subcommand -a preset -d 'list, show, create, edit, or remove named presets'
 complete -c egomat -n __fish_use_subcommand -a assistant -d 'interactive wizard for file-manager use'
 complete -c egomat -n __fish_use_subcommand -a gui -d 'open the graphical companion or assistant dialog'
 complete -c egomat -n __fish_use_subcommand -a menu -d 'entry point used by the desktop actions'
@@ -127,9 +152,11 @@ complete -c egomat -n '__fish_seen_subcommand_from deps' -l to -r -f -a '(__fish
 complete -c egomat -n '__fish_seen_subcommand_from deps' -l manager -x -a 'pacman apt-get dnf zypper apk' -d 'package manager to use'
 
 # Positional words.
-complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor deps assistant gui menu install uninstall version help completion' -d 'command'
+complete -c egomat -n '__fish_seen_subcommand_from help; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info formats doctor deps preset assistant gui menu install uninstall version help completion' -d 'command'
 complete -c egomat -n '__fish_seen_subcommand_from completion; and test (__egomat_positionals | count) -eq 0' -a 'bash zsh fish' -d 'shell'
 complete -c egomat -n '__fish_seen_subcommand_from deps; and test (__egomat_positionals | count) -eq 0' -a 'check install setup download' -d 'subcommand'
+complete -c egomat -n '__fish_seen_subcommand_from preset; and test (__egomat_positionals | count) -eq 0' -a 'list show create edit remove' -d 'subcommand'
+complete -c egomat -n '__fish_seen_subcommand_from preset; and test (__egomat_positionals | count) -eq 1; and __egomat_positionals | string match -qr "^(show|cat|create|new|edit|remove|rm|delete)\$"' -a '(__fish_egomat_presets)' -d 'preset'
 complete -c egomat -n '__fish_seen_subcommand_from deps; and __egomat_positionals | string match -qr "^(install|setup|add|download|fetch|get)\$"' -a 'reader webp avif pdf svg optimize dialog notify imagemagick ffmpeg cwebp dwebp webpmux avifenc img2pdf rsvg-convert inkscape resvg oxipng optipng zopflipng pngquant jpegoptim jpegtran gifsicle svgo kdialog zenity notify-send' -d 'dependency'
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 0' -a 'convert optimize resize info' -d 'action'
 complete -c egomat -n '__fish_seen_subcommand_from menu; and test (__egomat_positionals | count) -eq 1; and __egomat_positionals | string match -q convert' -a 'png jpg jpeg webp avif gif bmp tiff tif ico pdf custom'

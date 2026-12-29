@@ -779,7 +779,7 @@ cmd_optimize() {
   egomat_load_config
   OPT_LEVEL=${CFG_LEVEL:-balanced}
   OPT_OUTDIR=$CFG_OUTDIR
-  OPT_SUFFIX=""
+  OPT_SUFFIX=$CFG_SUFFIX
   OPT_CONFLICT=${CFG_CONFLICT:-rename}
   OPT_BACKUP=${CFG_BACKUP:-0}
   OPT_FORCE=0

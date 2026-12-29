@@ -51,11 +51,12 @@ installed and falls back to the built-in assistant dialog otherwise.
   about and never trusted.
 - **Batch** whole folders or file lists, with a live progress display, clear
   per-file messages, and a summary of what was converted, skipped, or failed.
-- **Configurable defaults**: keep format, quality, optimization level, output
-  directory, conflict policy, backups, and metadata choices in
-  `~/.config/egomat/config`, bundle whole combinations as named presets in
-  `~/.config/egomat/presets/` and apply one with `--preset NAME`; the
-  precedence is fixed — command-line flags override the preset, which
+- **Configurable defaults**: keep format, quality, optimization level, resize
+  geometry, file-name suffix, output directory, conflict policy, backups, and
+  metadata choices in `~/.config/egomat/config`, bundle whole workflows
+  (conversion, resizing, metadata, naming, and output options) as named
+  presets in `~/.config/egomat/presets/` and apply one with `--preset NAME`;
+  the precedence is fixed — command-line flags override the preset, which
   overrides the configuration file, which overrides the built-in defaults.
   Example presets (`web`, `sharing`, `archive`, `lossless`) ship with egomat
   and are never applied without `--preset`. `egomat preset list`, `show`,

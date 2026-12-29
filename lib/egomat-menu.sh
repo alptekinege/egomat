@@ -120,10 +120,13 @@ Configuration:
     format = webp        target format of convert
     quality = 82         quality for lossy convert/resize output
     level = balanced     optimization level of optimize
+    resize = 1920x1080>  geometry for convert (default for resize)
+    suffix = -web        output file-name suffix (empty clears it)
     output-dir = ~/web   directory for new outputs (like --outdir)
     on-conflict = rename rename | skip | overwrite | ask
     backup = no          optimize keeps a FILE.egomat-orig copy
-    keep-metadata = no   convert keeps EXIF/ICC data
+    keep-metadata = no   keep EXIF/ICC data (convert strips by default;
+                         resize keeps by default)
     jobs = 1             parallel workers; accepted and validated,
                          but parallel batches are not built yet
     progress = auto      auto | on | off
@@ -264,11 +267,11 @@ Options:
   -h, --help           show this help and exit
 
 Behaviour:
-  The defaults of -f, -q, -o, -s, and --on-conflict can be stored in the
-  configuration file or in a named preset applied with --preset (see
-  Configuration in "egomat help" or docs/usage.md); an explicit flag
-  always wins over the preset and the file, and the preset wins over
-  the file.
+  The defaults of -f, -q, -r, -o, -s, --keep-metadata, and --on-conflict
+  can be stored in the configuration file or in a named preset applied
+  with --preset (see Configuration in "egomat help" or docs/usage.md); an
+  explicit flag always wins over the preset and the file, and the preset
+  wins over the file.
   Conversion never writes over the source. Converting photo.jpg to WebP
   writes photo.webp next to it; converting to the same format writes
   photo-egomat.<fmt>. Existing outputs are handled by --on-conflict:
@@ -486,11 +489,11 @@ Options:
   -h, --help           show this help and exit
 
 Behaviour:
-  The defaults of -q, -o, -s, and --on-conflict can be stored in the
-  configuration file or in a named preset applied with --preset (see
-  Configuration in "egomat help" or docs/usage.md); an explicit flag
-  always wins over the preset and the file, and the preset wins over
-  the file.
+  The defaults of GEOMETRY (via resize), -q, -o, -s, keep-metadata, and
+  --on-conflict can be stored in the configuration file or in a named
+  preset applied with --preset (see Configuration in "egomat help" or
+  docs/usage.md); an explicit flag or geometry always wins over the preset
+  and the file, and the preset wins over the file.
   Resize writes a new file, e.g. photo.jpg resized to 1600 becomes
   photo-resized.jpg next to the source. The format written is the one
   the contents have, not the one the name claims: a PNG called photo.jpg
@@ -912,7 +915,10 @@ Commands:
 
 A preset is a "key = value" file in ~/.config/egomat/presets/NAME
 (or under XDG_CONFIG_HOME), taking the same keys as the configuration
-file. convert, optimize, and resize apply one with --preset NAME.
+file — so one preset can combine conversion (format, quality, level),
+resizing (resize), metadata (keep-metadata), naming (suffix), and
+output (output-dir, on-conflict, backup) options for a single command.
+convert, optimize, and resize apply one with --preset NAME.
 Precedence stays flags > preset > configuration file > built-in
 defaults.
 

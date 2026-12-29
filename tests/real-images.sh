@@ -207,6 +207,26 @@ check "preset remove drops the user copy" bash -c \
   "env XDG_CONFIG_HOME='$TMP/config/xdg-cmd' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' preset remove web >/dev/null &&
    ! test -e '$TMP/config/xdg-cmd/egomat/presets/web'"
 
+# A combined preset drives conversion, resizing, metadata, naming, and output
+# in one short command on a real photo.
+mkdir -p -- "$TMP/converted/combo" "$TMP/config/xdg-combo/egomat/presets"
+cat >"$TMP/config/xdg-combo/egomat/presets/web-thumb" <<EOF
+format = png
+resize = 400x400>
+keep-metadata = yes
+suffix = -thumb
+output-dir = $TMP/converted/combo
+on-conflict = skip
+EOF
+check "combined preset converts, resizes, names, and routes a real photo" bash -c \
+  "env XDG_CONFIG_HOME='$TMP/config/xdg-combo' EGOMAT_CONFIG='$TMP/config/empty' bash '$EGOMAT' convert --preset web-thumb -- '${work_images[0]}'"
+combo_out=$(output_for "${work_images[0]}" "$TMP/converted/combo" png)
+combo_out="${combo_out%.png}-thumb.png"
+check "combined-preset output is a readable PNG within 400px" bash -c "
+  info=\$(command -v magick >/dev/null 2>&1 && magick identify -format '%m %w %h\n' '$combo_out' || identify -format '%m %w %h\n' '$combo_out')
+  read -r fmt w h <<<\"\$info\"
+  [ \"\$fmt\" = PNG ] && [ \"\$w\" -le 400 ] && [ \"\$h\" -le 400 ]"
+
 # --verbose names the backend that handled a real conversion.
 mkdir -p -- "$TMP/converted/verbose"
 check "verbose conversion names the backend for a real photo" bash -c \

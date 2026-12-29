@@ -783,10 +783,13 @@ check_input_to() {
 #   format        target format of convert (png, jpg, webp, avif, ...)
 #   quality       1-100, used by convert and resize for lossy output
 #   level         light | balanced | aggressive, used by optimize
+#   resize        ImageMagick geometry for convert (and default for resize)
+#   suffix        output file-name suffix (convert, optimize, resize)
 #   output-dir    directory for new outputs (the --outdir default)
 #   on-conflict   rename | skip | overwrite | ask
 #   backup        yes | no: optimize keeps a FILE.egomat-orig copy
-#   keep-metadata yes | no: convert keeps EXIF/ICC data where it can
+#   keep-metadata yes | no: keep EXIF/ICC data where supported (convert
+#                 strips by default; resize keeps by default)
 #   jobs          worker count for parallel batches; accepted and
 #                 validated, but parallel batches are not built yet
 #   progress      auto | on | off, like EGOMAT_PROGRESS and --no-progress
@@ -818,6 +821,9 @@ check_input_to() {
 CFG_FORMAT=""
 CFG_QUALITY=""
 CFG_LEVEL=""
+CFG_RESIZE=""
+CFG_SUFFIX=""
+CFG_SUFFIX_SET=0
 CFG_OUTDIR=""
 CFG_CONFLICT=""
 CFG_BACKUP=""
@@ -987,6 +993,7 @@ egomat_read_settings_file() {
       output_dir) key=output-dir ;;
       on_conflict) key=on-conflict ;;
       keep_metadata) key=keep-metadata ;;
+      size) key=resize ;;
     esac
     # One pair of matching quotes may wrap the value; only that pair is
     # removed, so a value can keep embedded quotes.
@@ -1022,6 +1029,17 @@ egomat_read_settings_file() {
         CFG_LEVEL=$(norm_level "$value")
         [ -n "$CFG_LEVEL" ] ||
           die_usage "$desc $file, line $n: level must be one of: light, balanced, aggressive"
+        ;;
+      resize)
+        check_geometry "$value" ||
+          die_usage "$desc $file, line $n: invalid resize geometry \"$value\""
+        CFG_RESIZE=$value
+        ;;
+      suffix)
+        suffix_is_safe "$value" ||
+          die_usage "$desc $file, line $n: suffix must not contain '/' or control characters"
+        CFG_SUFFIX=$value
+        CFG_SUFFIX_SET=1
         ;;
       output-dir)
         [ -n "$value" ] ||
@@ -1070,7 +1088,7 @@ egomat_read_settings_file() {
         [ "$_EGOMAT_PROGRESS_FROM_ENV" -eq 1 ] || EGOMAT_PROGRESS=$value
         ;;
       *)
-        die_usage "$desc $file, line $n: unknown setting \"$key\" (known settings: format, quality, level, output-dir, on-conflict, backup, keep-metadata, jobs, progress)"
+        die_usage "$desc $file, line $n: unknown setting \"$key\" (known settings: format, quality, level, resize, suffix, output-dir, on-conflict, backup, keep-metadata, jobs, progress)"
         ;;
     esac
   done <"$file"
@@ -1085,6 +1103,9 @@ egomat_load_config() {
   CFG_FORMAT=""
   CFG_QUALITY=""
   CFG_LEVEL=""
+  CFG_RESIZE=""
+  CFG_SUFFIX=""
+  CFG_SUFFIX_SET=0
   CFG_OUTDIR=""
   CFG_CONFLICT=""
   CFG_BACKUP=""
@@ -1147,12 +1168,14 @@ egomat_preset_write_new() {
 #
 # Uncomment and edit the keys this preset should set. A key left out
 # keeps the configuration-file or built-in default. Known settings:
-# format, quality, level, output-dir, on-conflict, backup,
-# keep-metadata, jobs, progress.
+# format, quality, level, resize, suffix, output-dir, on-conflict,
+# backup, keep-metadata, jobs, progress.
 #
 # format = webp
 # quality = 82
 # level = balanced
+# resize = 1920x1080>
+# suffix = -web
 # output-dir = ~/web
 # on-conflict = rename
 # backup = no

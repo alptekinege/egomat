@@ -811,6 +811,8 @@ convert_one() {
     if [ "$kind" = convert ]; then
       [ "$OPT_KEEP_METADATA" -eq 1 ] && op="$op, keep metadata"
       [ "$OPT_DELETE_SOURCE" -eq 1 ] && op="$op, delete source after writing"
+    elif [ "$kind" = resize ] && [ "$OPT_KEEP_METADATA" -eq 0 ]; then
+      op="$op, strip metadata"
     fi
     if [ ! -d "$dir" ]; then
       decision="$decision; create directory $dir"
@@ -947,9 +949,9 @@ cmd_convert() {
   egomat_load_config
   OPT_FORMAT=$CFG_FORMAT
   OPT_QUALITY=$CFG_QUALITY
-  OPT_RESIZE=""
+  OPT_RESIZE=$CFG_RESIZE
   OPT_OUTDIR=$CFG_OUTDIR
-  OPT_SUFFIX=""
+  OPT_SUFFIX=$CFG_SUFFIX
   OPT_CONFLICT=${CFG_CONFLICT:-rename}
   OPT_KEEP_METADATA=${CFG_KEEP_METADATA:-0}
   OPT_DELETE_SOURCE=0
@@ -1138,8 +1140,14 @@ cmd_resize() {
       *) break ;;
     esac
   done
-  local geo=${1-}
-  [ $# -gt 0 ] && shift
+  local geo=""
+  if [ -n "$CFG_RESIZE" ] && { [ $# -eq 0 ] || [ "${1-}" = "--" ] ||
+     { ! check_geometry "${1-}" && [ -e "${1-}" ]; }; }; then
+    geo=$CFG_RESIZE
+  else
+    geo=${1-}
+    [ $# -gt 0 ] && shift
+  fi
   [ -n "$geo" ] || die_usage "resize: a size is required, e.g. 1920 or 1920x1080"
   check_geometry "$geo" || die_usage "resize: invalid size '$geo'"
   # Do not strip "--" before the option loop: once "--" is seen, all
@@ -1147,7 +1155,12 @@ cmd_resize() {
 
   # Configuration-file and preset defaults; explicit flags below overwrite
   # them (flags > preset > configuration file > built-in defaults).
-  local outdir=$CFG_OUTDIR suffix="-resized" conflict=${CFG_CONFLICT:-rename} quality=$CFG_QUALITY
+  local outdir=$CFG_OUTDIR suffix conflict=${CFG_CONFLICT:-rename} quality=$CFG_QUALITY
+  if [ "$CFG_SUFFIX_SET" -eq 1 ]; then
+    suffix=$CFG_SUFFIX
+  else
+    suffix="-resized"
+  fi
   while [ $# -gt 0 ]; do
     case $1 in
       --files-from|--files-from0)
@@ -1227,7 +1240,7 @@ cmd_resize() {
   OPT_OUTDIR=$outdir
   OPT_SUFFIX=$suffix
   OPT_CONFLICT=$conflict
-  OPT_KEEP_METADATA=1
+  OPT_KEEP_METADATA=${CFG_KEEP_METADATA:-1}
   OPT_DELETE_SOURCE=0
   OPT_KIND=resize
 

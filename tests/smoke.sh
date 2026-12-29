@@ -1317,6 +1317,78 @@ check "bash completion completes preset names for show" bash -c "
   _egomat_complete
   [[ \" \${COMPREPLY[*]} \" == *sharing* ]]"
 
+# --- combined preset options (resize, suffix, metadata, output) -------------
+# A single preset can combine conversion, resizing, metadata, naming, and
+# output options so a common workflow needs one short command.
+combo="$TMP/preset-combo"
+mkdir -p -- "$combo/xdg/egomat/presets" "$combo/out" "$combo/optout"
+: >"$combo/empty-config"
+cp -- "$TMP/photo.png" "$combo/src.png"
+
+cat >"$combo/xdg/egomat/presets/workflow" <<EOF
+format = webp
+quality = 78
+resize = 120x120>
+keep-metadata = yes
+suffix = -web
+output-dir = $combo/out
+on-conflict = skip
+EOF
+
+cat >"$combo/xdg/egomat/presets/optnamed" <<EOF
+level = light
+suffix = -opt
+output-dir = $combo/optout
+EOF
+
+cat >"$combo/xdg/egomat/presets/rthumb" <<EOF
+size = 64x64>
+suffix =
+keep-metadata = no
+output-dir = $combo/rout
+EOF
+
+check "combined preset sets format, quality, resize, metadata, suffix, and output-dir" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --dry-run --preset workflow '$combo/src.png' 2>&1)
+  [[ \$plan == *'$combo/out/src-web.webp'* && \$plan == *'format webp'* && \$plan == *'quality 78'* && \$plan == *'resize 120x120>'* && \$plan == *'keep metadata'* ]]"
+check "flags override combined preset resize and suffix" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --dry-run --preset workflow -r 80 -s -small '$combo/src.png' 2>&1)
+  [[ \$plan == *'$combo/out/src-small.webp'* && \$plan == *'resize 80'* ]]"
+check "combined preset drives a real conversion" bash -c \
+  "env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --preset workflow '$combo/src.png' >/dev/null 2>&1 && test -s '$combo/out/src-web.webp'"
+check "combined preset on-conflict skip leaves the output alone" bash -c \
+  "env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --preset workflow '$combo/src.png' 2>&1 | grep -q 'skipped (target exists'"
+check "preset suffix and output-dir work with optimize" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' optimize --dry-run --preset optnamed '$combo/src.png' 2>&1)
+  [[ \$plan == *'$combo/optout/src-opt.png'* && \$plan == *'level light'* ]]"
+check "preset resize, empty suffix, keep-metadata=no, and output-dir work with resize" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' resize --dry-run --preset rthumb -- '$combo/src.png' 2>&1)
+  [[ \$plan == *'$combo/rout/src.png'* && \$plan == *'resize 64x64>'* && \$plan == *'strip metadata'* ]]"
+check "resize accepts omitted geometry with a preset and an existing file" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' resize --dry-run --preset rthumb '$combo/src.png' 2>&1)
+  [[ \$plan == *'$combo/rout/src.png'* && \$plan == *'resize 64x64>'* ]]"
+check "explicit geometry overrides preset resize" bash -c "
+  plan=\$(env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' resize --dry-run --preset rthumb 96 '$combo/src.png' 2>&1)
+  [[ \$plan == *'resize 96'* ]]"
+check "preset resize rejects invalid geometry with file and line" bash -c "
+  printf 'resize = nope\\n' >'$combo/xdg/egomat/presets/badgeo'
+  env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --preset badgeo '$combo/src.png' >/dev/null 2>'$combo/e1.txt'
+  [ \$? -eq 2 ] && grep -q 'preset file $combo/xdg/egomat/presets/badgeo, line 1: invalid resize geometry' '$combo/e1.txt'"
+check "preset suffix rejects slash with file and line" bash -c "
+  printf 'suffix = a/b\\n' >'$combo/xdg/egomat/presets/badsuf'
+  env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --preset badsuf '$combo/src.png' >/dev/null 2>'$combo/e2.txt'
+  [ \$? -eq 2 ] && grep -q 'preset file $combo/xdg/egomat/presets/badsuf, line 1: suffix must not contain' '$combo/e2.txt'"
+check "preset rejects resize and size together as duplicate" bash -c "
+  printf 'resize = 800\\nsize = 400\\n' >'$combo/xdg/egomat/presets/dupsize'
+  env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' convert --preset dupsize '$combo/src.png' >/dev/null 2>'$combo/e3.txt'
+  [ \$? -eq 2 ] && grep -q 'line 2: \"resize\" is set more than once' '$combo/e3.txt'"
+check "preset with resize supplies geometry when omitted on resize" bash -c "
+  env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' resize --preset workflow -- '$combo/src.png' >/dev/null 2>&1
+  [ \$? -eq 0 ]"
+check "preset without resize rejects missing geometry" bash -c "
+  env XDG_CONFIG_HOME='$combo/xdg' EGOMAT_CONFIG='$combo/empty-config' '$EGOMAT' resize --preset optnamed -- '$combo/src.png' >/dev/null 2>&1
+  [ \$? -eq 2 ]"
+
 # --- final batch summary -----------------------------------------------------
 # The closing summary lists every written output path and the
 # converted/optimized/already optimal/not smaller/skipped/failed counts

@@ -244,6 +244,8 @@ ignored (a `#` inside a value stays part of the value):
 format = webp
 quality = 82
 level = balanced
+resize = 1920x1080>
+suffix = -web
 output-dir = ~/web
 on-conflict = rename
 backup = no
@@ -257,10 +259,12 @@ progress = auto
 | `format` | `convert -f` | a target format: `png`, `jpg`, `webp`, `avif`, `gif`, `bmp`, `tiff`, `ico`, `pdf` |
 | `quality` | `-q` on `convert` and `resize` | a number from 1 to 100 |
 | `level` | `optimize -l` | `light`, `balanced`, or `aggressive` (aliases accepted) |
+| `resize` | `convert -r` (alias `size`), and default geometry for `resize` | ImageMagick geometry, e.g. `1920`, `1920x1080>`, `800x800!` |
+| `suffix` | `-s` / `--suffix` on `convert`, `optimize`, and `resize` | file-name suffix with no `/` or control characters (empty clears it, including `resize`'s default `-resized`) |
 | `output-dir` | `-o` on all three commands | a directory; a leading `~` is expanded to the home directory |
 | `on-conflict` | `--on-conflict` | `rename`, `skip`, `overwrite`, or `ask` |
 | `backup` | `optimize --backup` | `yes` or `no` (`true`/`false`, `on`/`off`, `1`/`0` also accepted) |
-| `keep-metadata` | `convert --keep-metadata` | `yes` or `no` |
+| `keep-metadata` | metadata handling on `convert` and `resize` | `yes` or `no` (`convert` strips by default; `resize` keeps by default) |
 | `jobs` | parallel batches | a number from 1 to 64; accepted and validated, but parallel batches are not built yet |
 | `progress` | `--no-progress` and `EGOMAT_PROGRESS` | `auto`, `on`, or `off` |
 
@@ -295,12 +299,25 @@ value, a key it does not mention keeps the file's value (or the built-in
 default), and every explicit flag still wins over the preset.
 
 ```console
-$ cat ~/.config/egomat/presets/web
+$ cat ~/.config/egomat/presets/web-thumb
 format = webp
-quality = 82
-$ egomat convert --preset web --dry-run -- photo.jpg
-would convert: photo.jpg -> photo.webp (format webp, quality 82; ...)
+quality = 80
+resize = 1200x1200>
+keep-metadata = no
+suffix = -thumb
+output-dir = ~/web
+on-conflict = skip
+$ egomat convert --preset web-thumb --dry-run -- photo.jpg
+would convert: photo.jpg -> /home/user/web/photo-thumb.webp (format webp, quality 80, resize 1200x1200>; new file; create directory /home/user/web)
 ```
+
+One preset can combine conversion (`format`, `quality`, `level`), resizing
+(`resize`), metadata (`keep-metadata`), naming (`suffix`), and output
+(`output-dir`, `on-conflict`, `backup`) options so a common workflow needs
+only one short command. When a preset sets `resize`, `egomat resize` uses it
+as the default geometry if you omit `GEOMETRY` (for example
+`egomat resize --preset web-thumb -- photo.jpg`). An empty `suffix =` clears
+any configured suffix (or `resize`'s default `-resized`).
 
 A preset name is a plain file name — letters, digits, `.`, `_`, `-` — so it
 can never reach outside the presets directory. A name that is not a plain
